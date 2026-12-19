@@ -1,101 +1,59 @@
-import Image from "next/image";
+import Link from "next/link";
 
 export default function Home() {
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+    <main className="min-h-screen px-6 py-10 md:px-10 lg:px-16">
+      <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl items-center">
+        <div className="grid w-full gap-8 lg:grid-cols-[1.1fr_.9fr] lg:items-end">
+          <section className="max-w-2xl">
+            <p className="inline-flex rounded-full bg-[#0A08AB]/8 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.3em] text-[#0A08AB] ring-1 ring-[#0A08AB]/15">
+              AFC LNA Quiz App
+            </p>
+            <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight text-[#0D0F0E] md:text-6xl text-balance">
+              Join the live audience quiz.
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 md:text-lg">
+              Follow the session, play along in real time, and support the competitors during the AFC LNA Conference.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <Link
+                href="/audience?comp=afc-lna-conference-day-1"
+                className="inline-flex min-h-[56px] items-center justify-center rounded-2xl bg-[#0A08AB] px-7 py-3 text-base font-extrabold text-white shadow-[0_10px_24px_rgba(10,8,171,0.28)] ring-1 ring-[#070580] hover:bg-[#070580]"
+              >
+                Join as Audience
+              </Link>
+              <p className="text-sm text-slate-500">Use the session code on screen if you were given one.</p>
+            </div>
+          </section>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+          <section className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#E2E8F0] md:p-8">
+            <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#2563EB]">Audience access</p>
+            <h2 className="mt-3 font-display text-2xl font-extrabold text-[#0D0F0E]">Enter with the session code</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              Scan the QR on the projector, or open the audience page and confirm the competition code below.
+            </p>
+            <form action="/audience" method="get" className="mt-6 space-y-3">
+              <label htmlFor="comp" className="block text-sm font-semibold text-[#0D0F0E]">Session code</label>
+              <input
+                id="comp"
+                name="comp"
+                defaultValue="afc-lna-conference-day-1"
+                className="min-h-[56px] w-full rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-3 text-[#0D0F0E] outline-none focus:border-[#2563EB] focus:ring-4 focus:ring-[#DBEAFE]"
+                placeholder="afc-lna-conference-day-1"
+              />
+              <button
+                type="submit"
+                className="inline-flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#0D0F0E] px-5 py-3 text-sm font-extrabold text-white hover:bg-black"
+              >
+                Continue to Audience
+              </button>
+            </form>
+            <p className="mt-4 text-xs leading-5 text-slate-500">
+              Private operator and projector links are shared directly by the event team.
+            </p>
+          </section>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+      </div>
+    </main>
   );
 }

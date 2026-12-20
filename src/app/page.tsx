@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <main className="min-h-screen px-6 py-10 md:px-10 lg:px-16">
+    <main className="min-h-[100dvh] px-6 py-10 pb-[calc(2.5rem+env(safe-area-inset-bottom))] md:px-10 lg:px-16">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl items-center">
         <div className="grid w-full gap-8 lg:grid-cols-[1.1fr_.9fr] lg:items-end">
           <section className="max-w-2xl">
@@ -43,7 +43,7 @@ export default function Home() {
               />
               <button
                 type="submit"
-                className="inline-flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#0D0F0E] px-5 py-3 text-sm font-extrabold text-white hover:bg-black"
+                className="inline-flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#0D0F0E] px-5 py-3 text-base font-extrabold text-white hover:bg-black"
               >
                 Continue to Audience
               </button>

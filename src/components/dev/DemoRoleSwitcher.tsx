@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { usePathname, useRouter } from 'next/navigation';
@@ -22,7 +22,7 @@ export function DemoRoleSwitcher() {
   if (!isDemoMode()) return null;
 
   return (
-    <div className={cn('fixed bottom-4 right-4 z-[120] flex flex-col items-end gap-2 transition-opacity', onStage && !open && 'opacity-20 hover:opacity-100')}>
+    <div className={cn('fixed right-4 z-[120] flex flex-col items-end gap-2 transition-opacity', onStage && !open && 'opacity-20 hover:opacity-100')} style={{ bottom: 'max(1rem, calc(env(safe-area-inset-bottom) + 0.75rem))' }}>
       <AnimatePresence>
         {open && (
           <motion.div
@@ -30,7 +30,7 @@ export function DemoRoleSwitcher() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-            className="w-72 rounded-2xl bg-white/96 p-3 ring-1 ring-[#CBD5E1] shadow-2xl backdrop-blur"
+            className="mb-1 w-[min(18rem,calc(100vw-2rem))] rounded-2xl bg-white/96 p-3 ring-1 ring-[#CBD5E1] shadow-2xl backdrop-blur"
           >
             <div className="mb-2 flex items-center justify-between px-2">
               <div>

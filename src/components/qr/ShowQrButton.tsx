@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useState } from "react";
 import { AudienceQrModal } from "./AudienceQrModal";
 import { useGameStore } from "@/stores/useGameStore";

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useState } from "react";
 function Icon({ d, className }: { d: string; className?: string }) {
   return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d={d} /></svg>;
@@ -158,7 +158,7 @@ export default function AdminPage() {
   ];
 
   return (
-    <main className="min-h-screen px-4 py-6 md:px-8">
+    <main className="min-h-[100dvh] px-4 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))] md:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -228,7 +228,7 @@ export default function AdminPage() {
                   value={newSessionTitle}
                   onChange={(e) => setNewSessionTitle(e.target.value)}
                   placeholder="New session title"
-                  className="min-h-[46px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm text-[#0D0F0E] outline-none focus:border-[#0A08AB] focus:ring-2 focus:ring-[#0A08AB]/20"
+                  className="min-h-[46px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-4 text-base text-[#0D0F0E] outline-none focus:border-[#0A08AB] focus:ring-2 focus:ring-[#0A08AB]/20"
                 />
                 <button onClick={createSession} disabled={!newSessionTitle.trim()} className="min-h-[46px] rounded-xl bg-[#0D0F0E] px-5 text-sm font-extrabold text-white transition-colors hover:bg-black disabled:opacity-40">
                   Create session + code
@@ -248,7 +248,7 @@ export default function AdminPage() {
                       defaultValue={round.name}
                       onBlur={(e) => renameRound(round.id, e.target.value.trim())}
                       aria-label={`Rename round ${index + 1}`}
-                      className="min-h-[40px] min-w-[140px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm font-semibold text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
+                      className="min-h-[40px] min-w-[140px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3 text-base font-semibold text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
                     />
                     <select
                       value={round.type}
@@ -269,7 +269,7 @@ export default function AdminPage() {
                         value={round.durationSec ?? ''}
                         onChange={(e) => changeRoundDuration(round.id, Number(e.target.value))}
                         aria-label={`Round ${index + 1} seconds`}
-                        className="min-h-[40px] w-16 bg-transparent text-sm font-bold tabular-nums text-[#0D0F0E] outline-none"
+                        className="min-h-[40px] w-16 bg-transparent text-base font-bold tabular-nums text-[#0D0F0E] outline-none"
                         placeholder="15"
                       />
                     </label>
@@ -290,7 +290,7 @@ export default function AdminPage() {
                   value={newRoundName}
                   onChange={(e) => setNewRoundName(e.target.value)}
                   placeholder="Round name (optional)"
-                  className="min-h-[44px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
+                  className="min-h-[44px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-4 text-base text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
                 />
                 <select
                   value={newRoundType}
@@ -315,7 +315,7 @@ export default function AdminPage() {
                   value={scoreParticipantId}
                   onChange={(e) => setScoreTarget(e.target.value)}
                   aria-label="Competitor"
-                  className="min-h-[46px] w-full rounded-xl border border-[#CBD5E1] bg-[#F4F6F9] px-3 text-sm font-semibold text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
+                  className="min-h-[46px] w-full rounded-xl border border-[#CBD5E1] bg-[#F4F6F9] px-3 text-base font-semibold text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
                 >
                   {participants.map((p) => <option key={p.id} value={p.id}>{p.fullName} · {p.totalScore} pts</option>)}
                 </select>
@@ -324,13 +324,13 @@ export default function AdminPage() {
                   value={scoreDelta}
                   onChange={(e) => setScoreDelta(e.target.value)}
                   aria-label="Point adjustment"
-                  className="min-h-[46px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-center text-sm font-bold tabular-nums text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
+                  className="min-h-[46px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-center text-base font-bold tabular-nums text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
                 />
                 <input
                   value={scoreReason}
                   onChange={(e) => setScoreReason(e.target.value)}
                   placeholder="Reason (optional)"
-                  className="min-h-[46px] w-full rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
+                  className="min-h-[46px] w-full rounded-xl border border-[#CBD5E1] bg-white px-4 text-base text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
                 />
                 <button onClick={applyScore} className="min-h-[46px] rounded-xl bg-[#0A08AB] px-5 text-sm font-extrabold text-white transition-colors hover:bg-[#070580]">Apply</button>
               </div>

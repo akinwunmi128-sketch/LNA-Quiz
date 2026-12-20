@@ -65,7 +65,7 @@ export default function QuizmasterPage() {
 
   return (
     <KillSwitchGuard site="quizmaster">
-      <main className="min-h-screen px-4 py-6 md:px-8">
+      <main className="min-h-[100dvh] px-4 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))] md:px-8">
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -214,7 +214,7 @@ export default function QuizmasterPage() {
                       value={scoreParticipantId}
                       onChange={(e) => setScoreTarget(e.target.value)}
                       aria-label="Bonus steal recipient"
-                      className="min-h-[44px] flex-1 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
+                      className="min-h-[44px] flex-1 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-base font-semibold text-[#0D0F0E] outline-none focus:border-[#0A08AB]"
                     >
                       {participants.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
                     </select>
@@ -244,7 +244,7 @@ export default function QuizmasterPage() {
                     </span>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <motion.button whileTap={{ scale: 0.97 }} onClick={() => void run("RAPID_FIRE_START", { durationSec: 60 }, "quizmaster")} className="min-h-[46px] rounded-xl bg-[#0A08AB] px-5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#070580]">Start 60s timer</motion.button>
+                    <motion.button whileTap={{ scale: 0.97 }} onClick={() => void run("RAPID_FIRE_START", { durationSec: activeRound?.durationSec ?? 60 }, "quizmaster")} className="min-h-[46px] rounded-xl bg-[#0A08AB] px-5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#070580]">Start 60s timer</motion.button>
                     <motion.button whileTap={{ scale: 0.97 }} onClick={() => void run("RAPID_FIRE_STOP", {}, "quizmaster")} disabled={!rapidFire.running} className="min-h-[46px] rounded-xl bg-white px-4 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1] transition-colors hover:bg-[#F1F5F9] disabled:opacity-40">Stop</motion.button>
                     <div className="ml-auto flex flex-wrap gap-2">
                       {(["correct", "wrong", "skip"] as const).map((outcome) => (
@@ -284,7 +284,7 @@ export default function QuizmasterPage() {
                     value={scoreParticipantId}
                     onChange={(e) => setScoreTarget(e.target.value)}
                     aria-label="Competitor"
-                    className="min-h-[46px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm font-semibold text-[#0D0F0E]"
+                    className="min-h-[46px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3 text-base font-semibold text-[#0D0F0E]"
                   >
                     {participants.map((p) => <option key={p.id} value={p.id}>{p.fullName} · {p.totalScore} pts</option>)}
                   </select>
@@ -293,13 +293,13 @@ export default function QuizmasterPage() {
                     value={scoreDelta}
                     onChange={(e) => setScoreDelta(e.target.value)}
                     aria-label="Point adjustment"
-                    className="min-h-[46px] w-24 rounded-xl border border-[#CBD5E1] bg-white px-3 text-center text-sm font-bold text-[#0D0F0E]"
+                    className="min-h-[46px] w-24 rounded-xl border border-[#CBD5E1] bg-white px-3 text-center text-base font-bold text-[#0D0F0E]"
                   />
                   <input
                     value={scoreReason}
                     onChange={(e) => setScoreReason(e.target.value)}
                     placeholder="Reason (optional)"
-                    className="min-h-[46px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm text-[#0D0F0E]"
+                    className="min-h-[46px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-4 text-base text-[#0D0F0E]"
                   />
                   <button onClick={applyScore} className="min-h-[46px] rounded-xl bg-[#0A08AB] px-5 text-sm font-extrabold text-white hover:bg-[#070580]">Apply</button>
                 </div>
@@ -363,7 +363,7 @@ export default function QuizmasterPage() {
                         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{r.source}</p>
                         <p className="text-[11px] text-slate-400">{new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                       </div>
-                      <p className="mt-1 text-sm text-[#0D0F0E]">{r.message}</p>
+                      <p className="mt-1 text-base text-[#0D0F0E]">{r.message}</p>
                     </div>
                   ))
                 )}

@@ -5,7 +5,6 @@ import type {
   LeaderboardEntry,
   ParticipantProfile,
   Question,
-  QuestionOption,
   Session,
   Submission,
   SubmissionTracker,
@@ -159,7 +158,6 @@ function avatar(initials: string, from: string, to: string) {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-const option = (key: 'A' | 'B' | 'C' | 'D', text: string): QuestionOption => ({ key, text });
 
 function createSeedSnapshot(): DemoSnapshot {
   const nowIso = new Date().toISOString();

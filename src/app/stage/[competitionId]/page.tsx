@@ -48,7 +48,7 @@ function StageInner({ competitionId }: { competitionId: string }) {
 
   return (
     <KillSwitchGuard site="stage">
-      <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#0D0F0E] p-7 text-white md:p-12">
+      <main className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-[#0D0F0E] p-7 pb-[calc(1.75rem+env(safe-area-inset-bottom))] text-white md:p-12">
         <div aria-hidden className="pointer-events-none absolute -left-32 top-[-10rem] h-[30rem] w-[30rem] rounded-full bg-[#2563EB]/20 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute right-[-8rem] top-[20%] h-[24rem] w-[24rem] rounded-full bg-[#2563EB]/20 blur-3xl" />
         <AnimatePresence>

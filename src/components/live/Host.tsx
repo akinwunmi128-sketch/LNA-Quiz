@@ -225,16 +225,77 @@ export function Host({ data, run }: Props) {
         <p>
           Event ID · <code>{c._id}</code>
         </p>
-        {flags.qr_join_enabled && (
-          <details>
-            <summary>Audience QR code</summary>
-            <QRCodeSVG
-              size={190}
-              value={window.location.origin + "/audience?comp=" + c._id}
-            />
-            <a href={"/audience?comp=" + c._id}>Audience link</a>
-          </details>
-        )}
+        <details>
+          <summary>Join links and QR codes</summary>
+          <p>
+            Share the appropriate link with each group. Competitors still need
+            their credentials.
+          </p>
+          <div className="options">
+            {(["participants", "audience"] as const).map((portal) => {
+              const enabled =
+                portal === "participants"
+                  ? flags.participant_site_enabled
+                  : flags.audience_site_enabled;
+              const link =
+                window.location.origin +
+                "/" +
+                portal +
+                "?comp=" +
+                encodeURIComponent(c._id);
+              return (
+                <div key={portal} className="min-w-0">
+                  <h2>
+                    {portal === "participants" ? "Competitors" : "Audience"}
+                  </h2>
+                  {!enabled ? (
+                    <p>Portal disabled</p>
+                  ) : (
+                    <>
+                      {flags.qr_join_enabled && (
+                        <QRCodeSVG
+                          title={portal + " access"}
+                          size={180}
+                          marginSize={4}
+                          value={link}
+                        />
+                      )}
+                      <label>
+                        Join URL
+                        <input
+                          readOnly
+                          value={link}
+                          onFocus={(e) => e.currentTarget.select()}
+                        />
+                      </label>
+                      <div className="row">
+                        <button
+                          className="subtle"
+                          onClick={() =>
+                            run(
+                              () => navigator.clipboard.writeText(link),
+                              "Join link copied",
+                            )
+                          }
+                        >
+                          Copy link
+                        </button>
+                        <a
+                          className="underline"
+                          target="_blank"
+                          rel="noreferrer"
+                          href={link}
+                        >
+                          Open {portal}
+                        </a>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </details>
       </section>
       <Builder run={run} />
       {data.role === "admin" && <Admin data={data} run={run} />}
@@ -281,7 +342,7 @@ export function Host({ data, run }: Props) {
           <summary>Stage display</summary>
           <a
             className="underline"
-            href={"/stage/" + c._id}
+            href={"/stage/" + c._id + "?operator=" + data.role}
             target="_blank"
             rel="noreferrer"
           >

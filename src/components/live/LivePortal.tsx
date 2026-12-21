@@ -13,6 +13,7 @@ import { api } from "../../../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Host } from "./Host";
+import { ConvexClientProvider } from "../providers/ConvexClientProvider";
 import "./live.css";
 
 export type Data = FunctionReturnType<typeof api.game.live>;
@@ -60,6 +61,21 @@ export function LivePortal({ path }: { path: string }) {
         ? parts[3]
         : undefined) ||
     process.env.NEXT_PUBLIC_COMPETITION_ID;
+  // A projector opened by the operator can reuse that role's session.
+  // Convex still authorizes every operation using the authenticated identity.
+  const scope =
+    role === "stage"
+      ? params.get("operator") === "admin"
+        ? "admin"
+        : "quizmaster"
+      : role;
+  return (
+    <ConvexClientProvider scope={scope}>
+      <PortalSession key={comp} role={role} comp={comp} />
+    </ConvexClientProvider>
+  );
+}
+function PortalSession({ role, comp }: { role: string; comp?: string }) {
   const [selected, setSelected] = useState<string>();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { signIn, signOut } = useAuthActions();

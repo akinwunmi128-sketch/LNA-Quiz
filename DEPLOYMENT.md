@@ -4,6 +4,10 @@ The hosting owner controls Vercel. Coordinate with the Convex administrator befo
 
 ## Development preview
 
+The Convex development backend has been updated through commit `1ceeafb`. For a frontend-only update with unchanged Convex files and dependencies, skip the backend update in step 2. No event is provisioned by the web build. Leave the optional event ID unset until an operator chooses an event.
+
+The preview can be checked without credentials. Open /admin, /quizmaster, /participants and /audience. Look for Connected and the sign-in fields. Confirm the projector route /stage/<event-id> asks for operator access in a separate browser. These checks verify connectivity only. An event ID and role credentials are needed for gameplay.
+
 1. Select the reviewed commit on `backend/convex`. Use Node 24, `npm ci`, `npm run test:backend`, and `npm run check:backend`. This version uses Next.js 15.
 2. The Convex administrator verifies the team `daniel-aledare`, project `lna-quiz` and the development target in an authenticated checkout. For the existing development backend, confirm `CONVEX_DEPLOYMENT=dev:agreeable-pika-154` in the local environment before running `npx convex dev --once`. Confirm the dashboard shows the rate limiter component and `photos:save`. Do not rotate existing authentication keys during an ordinary release.
 3. The hosting owner configures the following public variables in the Vercel preview scope and rebuilds using `npm run build`. These values are embedded in the client at build time.

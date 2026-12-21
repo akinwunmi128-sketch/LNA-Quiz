@@ -43,11 +43,23 @@ function splitBlocks(raw: string): string[] {
 function parseBlock(block: string): Partial<ParsedQuestionDraft> {
   const lines = block.split(/\n/).map(l => l.trim()).filter(Boolean);
   const draft: Partial<ParsedQuestionDraft> = { prompt: '', options: [], acceptedAliases: [], errors: [], warnings: [] };
+  const seen = new Set<string>();
+  const labels: Record<string, string> = {
+    'question type': 'type', 'answer type': 'answer_type', question: 'q', prompt: 'q',
+    answer: 'ans', correct_answer: 'ans', 'correct answer': 'ans',
+    time_limit_sec: 'time', accepted_aliases: 'aliases'
+  };
   const optionMap = new Map<string, string>();
   for (const line of lines) {
-    const m = line.match(/^([A-Za-z_ ]+)\s*:\s*(.+)$/);
+    const m = line.match(/^([A-Za-z_ ]+)\s*:\s*(.*)$/);
     if (m) {
-      const key = m[1].trim().toLowerCase();
+      const label = m[1].trim().toLowerCase();
+      const key = labels[label] ?? label;
+      if (['type','answer_type','q','a','b','c','d','ans','points','time','aliases'].includes(key)) {
+        if (seen.has(key)) draft.errors?.push('Repeated ' + key.toUpperCase() + '. Separate questions with a blank line.');
+        seen.add(key);
+        if (!m[2].trim()) draft.errors?.push('Empty ' + key.toUpperCase() + '.');
+      }
       const val = m[2].trim();
       if (key === 'type' || key === 'question type') draft.type = normalizeType(val);
       else if (key === 'answer_type' || key === 'answer type') draft.answerType = normalizeAnswerType(val, draft.type ?? null);
@@ -64,6 +76,7 @@ function parseBlock(block: string): Partial<ParsedQuestionDraft> {
     if (!draft.prompt && !line.includes(':')) draft.prompt = line;
   }
   draft.options = (['A','B','C','D'] as const).filter(k => optionMap.has(k)).map(k => ({ key: k, text: optionMap.get(k)! }));
+  if (seen.has('type') && !draft.type) draft.errors?.push('Unknown TYPE.');
   if (!draft.type) {
     if (draft.options && draft.options.length >= 2) draft.type = 'multiple_choice';
     else if (draft.correctAnswer && ['true','false','yes','no'].includes(draft.correctAnswer.toLowerCase())) draft.type = 'true_false';
@@ -74,7 +87,7 @@ function parseBlock(block: string): Partial<ParsedQuestionDraft> {
 }
 
 function normalizeDraft(partial: Partial<ParsedQuestionDraft>): ParsedQuestionDraft {
-  const errors: string[] = [];
+  const errors = [...(partial.errors ?? [])];
   const warnings: string[] = [];
   const type = partial.type ?? null;
   const answerType = partial.answerType ?? normalizeAnswerType(undefined, type);
@@ -85,12 +98,17 @@ function normalizeDraft(partial: Partial<ParsedQuestionDraft>): ParsedQuestionDr
   const points = partial.points == null || Number.isNaN(partial.points) ? null : Number(partial.points);
   const timeLimitSec = partial.timeLimitSec == null || Number.isNaN(partial.timeLimitSec) ? null : Number(partial.timeLimitSec);
 
+  if (partial.points != null && !Number.isInteger(partial.points)) errors.push('POINTS must be a whole number.');
+  if (partial.timeLimitSec != null && !Number.isInteger(partial.timeLimitSec)) errors.push('TIME must be a whole number of seconds.');
   if (!prompt) errors.push('Missing question prompt (Q).');
   if (!type) errors.push('Missing/unknown TYPE.');
   if (!answerType) errors.push('Missing/unknown ANSWER_TYPE.');
 
   if (type === 'multiple_choice') {
     if (options.length < 2) errors.push('MCQ requires at least 2 options (A-D).');
+    const values = new Set(options.map(o => o.text.trim().toLowerCase().replace(/\s+/g, ' ')));
+    if (values.size !== options.length) errors.push('Each option must have distinct text.');
+    if (options.some(o => o.text.length > 500)) errors.push('Each option must fit within 500 characters.');
     const keys = new Set(options.map(o => o.key));
     if (keys.size !== options.length) errors.push('Duplicate option keys.');
     correctAnswer = correctAnswer.toUpperCase();
@@ -103,6 +121,7 @@ function normalizeDraft(partial: Partial<ParsedQuestionDraft>): ParsedQuestionDr
     else correctAnswer = (v === 'true' || v === 'yes') ? 'true' : 'false';
   }
   if (type === 'fill_in_blank') {
+    if ([correctAnswer,...acceptedAliases].some(x => x.length > 500)) errors.push('Answers and aliases must fit within 500 characters.');
     if (!correctAnswer) errors.push('Fill-in-the-blank requires ANS.');
   }
   if (points != null && (points < 1 || points > 1000)) errors.push('POINTS must be between 1 and 1000.');

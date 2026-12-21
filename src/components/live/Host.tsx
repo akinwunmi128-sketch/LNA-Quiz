@@ -106,16 +106,48 @@ function Builder({ run }: { run: Run }) {
         >
           Preview questions
         </button>
+        {rows.length > 0 && (
+          <p role="status">
+            {rows.length} questions ·{" "}
+            {rows.reduce((sum, r) => sum + (r.points ?? 1), 0)} possible points
+            · {rows.filter((r) => !r.isValid).length} invalid
+          </p>
+        )}
+        {rows.length > 200 && (
+          <p role="alert">
+            Split this bank into rounds of 200 questions or fewer.
+          </p>
+        )}
         <ol>
           {rows.map((r, i) => (
             <li key={r.rowId}>
               {i + 1}. {r.prompt} ·{" "}
               {r.options.map((o) => o.key + ". " + o.text).join(" / ")} ·{" "}
               {r.isValid ? "Answer " + r.correctAnswer : r.errors.join(" ")}
+              {r.isValid && (
+                <p>
+                  {r.points ?? 1} pt ·{" "}
+                  {r.timeLimitSec == null
+                    ? "Round timer"
+                    : r.timeLimitSec + " s (host-led)"}
+                  {r.acceptedAliases.length
+                    ? " · Also accepted: " + r.acceptedAliases.join(", ")
+                    : ""}
+                </p>
+              )}
+              {r.warnings
+                .filter((w) => !w.includes("missing;"))
+                .map((w) => (
+                  <p key={w}>{w}</p>
+                ))}
             </li>
           ))}
         </ol>
-        <button disabled={!rows.length || rows.some((r) => !r.isValid)}>
+        <button
+          disabled={
+            !rows.length || rows.length > 200 || rows.some((r) => !r.isValid)
+          }
+        >
           Save round
         </button>
       </form>

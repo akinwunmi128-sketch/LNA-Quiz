@@ -66,7 +66,7 @@ async function setup(selfPaced = false) {
       question_id: (await live()).question!._id,
       answer: " YES ",
     });
-  return { host, client, live, submit, t, competition_id };
+  return { host, client, live, submit, t, competition_id, identity };
 }
 it("rejects at the deadline even before the scheduled lock runs", async () => {
   const { live, submit } = await setup();
@@ -240,5 +240,123 @@ it("requires a private signing secret for legacy sessions", async () => {
     expect(await verifySession(token)).toBeNull();
   } finally {
     vi.unstubAllEnvs();
+  }
+});
+
+import { readFileSync } from "node:fs";
+import { parseQuestionsFromText } from "../src/lib/import/parseQuestions";
+
+it.each([
+  "POINTS: many",
+  "POINTS: 1.5",
+  "TIME: ten",
+  "TIME: 2.5",
+  "A: Blue",
+  "ANSWER: A",
+  "Q: Second prompt",
+  "TYPE: unknown",
+])("rejects bad bank field %s", (field) => {
+  const rows = parseQuestionsFromText(
+    "Q: Select a colour\nA: Red\nB: Green\nANS: B\n" + field,
+  );
+  expect(rows[0].isValid).toBe(false);
+});
+
+it("plays both imported rehearsal rounds for six competitors with a separate viewer", async () => {
+  const { host, t, competition_id, identity } = await setup();
+  await host.mutation(game.control, { version: 2, command: "end" });
+  const players = [];
+  const names = readFileSync("rehearsal/roster.csv", "utf8")
+    .trim()
+    .split(/\r?\n/)
+    .slice(1)
+    .map((line) => line.split(",")[0]);
+  expect(new Set(names).size).toBe(6);
+  const initial = (await host.query(game.tracker))[0];
+  await host.mutation(api.events.moderate, {
+    target: initial.owner,
+    disqualify: true,
+    reason: "Exclude setup fixture",
+  });
+  for (const name of names) {
+    const { client, credential } = await identity();
+    await host.mutation(internal.accounts.register, {
+      role: "participant",
+      name,
+      first: credential,
+      second: (await identity()).credential,
+      rotate: false,
+    });
+    players.push(client);
+  }
+  const viewer = await identity();
+  await t.mutation(internal.accounts.join, {
+    competition_id,
+    name: "Viewer",
+    ...viewer.credential,
+  });
+  for (const selfPaced of [false, true]) {
+    const title = selfPaced ? "sixty-seconds" : "host-led";
+    const rows = parseQuestionsFromText(
+      readFileSync("rehearsal/" + title + ".txt", "utf8"),
+    );
+    const bank = roundFromPreview(
+      {
+        title,
+        summary: "",
+        rules: "",
+        duration: selfPaced ? 60 : 15,
+        selfPaced,
+      },
+      rows,
+    );
+    const session_id = await host.mutation(game.create, bank);
+    const control = async (
+      command: "open" | "start" | "reveal" | "next" | "end",
+    ) => {
+      const { state } = await host.query(game.live);
+      await host.mutation(game.control, {
+        command,
+        session_id,
+        version: state.state_version,
+      });
+    };
+    await control("open");
+    const answers = selfPaced
+      ? ["Noah", "Moses", "false", "12", "Cana", "Simon Peter"]
+      : ["Genesis", "true", "Bethlehem of Judaea"];
+    expect(rows).toHaveLength(answers.length);
+    let cutoff;
+    for (const [i, answer] of answers.entries()) {
+      if (!i || !selfPaced) await control("start");
+      const { state, question } = await players[0].query(game.live);
+      expect(question?.position).toBe(i);
+      if (selfPaced) {
+        cutoff ??= state.start! + 60000;
+        expect(state.timer_end_timestamp).toBe(cutoff);
+      } else
+        expect(state.timer_end_timestamp).toBe(
+          state.start! + [15000, 10000, 20000][i],
+        );
+      vi.advanceTimersByTime(500);
+      for (const player of [...players, viewer.client]) {
+        await player.mutation(game.submit, {
+          question_id: question!._id,
+          answer,
+        });
+      }
+      if (!selfPaced) {
+        await control("reveal");
+        if (i < answers.length - 1) await control("next");
+      }
+    }
+    await control("end");
+    for (const audience of [false, true]) {
+      const board = await host.query(api.events.ranking, { audience });
+      expect(board).toHaveLength(audience ? 1 : 6);
+      expect(board.map((p) => p.score)).toEqual(
+        Array(board.length).fill(selfPaced ? 10 : 4),
+      );
+    }
   }
 });

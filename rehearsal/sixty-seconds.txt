@@ -1,0 +1,39 @@
+TYPE: FIB
+Q: Who built the ark to survive the flood in Genesis?
+ANS: Noah
+POINTS: 1
+
+TYPE: MCQ
+Q: Who led the Israelites out of Egypt?
+A: Joshua
+B: Samuel
+C: Moses
+D: David
+ANS: C
+POINTS: 1
+
+TYPE: TF
+Q: Luke is the first book of the New Testament.
+ANS: false
+POINTS: 1
+
+TYPE: FIB
+Q: How many apostles did Jesus choose in Luke 6:13?
+ANS: Twelve
+ALIASES: 12
+POINTS: 1
+
+TYPE: MCQ
+Q: In John 2, where did Jesus turn water into wine?
+A: Cana
+B: Jericho
+C: Bethany
+D: Nazareth
+ANS: A
+POINTS: 1
+
+TYPE: FIB
+Q: Which disciple denied knowing Jesus three times?
+ANS: Peter
+ALIASES: Simon Peter
+POINTS: 1

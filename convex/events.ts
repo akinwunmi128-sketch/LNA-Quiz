@@ -1,5 +1,11 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { limits } from "./limits";
+import {
+  mutation,
+  query,
+  internalMutation,
+  type MutationCtx,
+} from "./_generated/server";
 import { access, check, log, player } from "./access";
 import { controls, profile, bio } from "./schema";
 const hosts = ["admin", "quizmaster"];
@@ -191,57 +197,55 @@ export const telemetry = query({
     return { votes, reports, audit, active };
   },
 });
+async function profileEditor(
+  ctx: MutationCtx,
+  target: import("./_generated/dataModel").Id<"users_profile">,
+) {
+  const { id, me, flags } = await access(ctx, [
+    "admin",
+    "quizmaster",
+    "participant",
+  ]);
+  check(
+    me.role !== "participant" ||
+      (me._id === target && flags.participant_profile_edit_enabled),
+  );
+  await player(ctx, id, target);
+  const row = await ctx.db
+    .query("participant_bios")
+    .withIndex("owner", (q) => q.eq("owner", target))
+    .unique();
+  check(row);
+  return { row, me };
+}
 export const saveBio = mutation({
-  args: {
-    target: profile,
-    data: v.object(bio),
-    image: v.optional(v.id("_storage")),
-  },
+  args: { target: profile, data: v.object(bio) },
   returns: v.null(),
   handler: async (ctx, a) => {
-    const { id, me, flags } = await access(ctx, [
-      "admin",
-      "quizmaster",
-      "participant",
-    ]);
-    check(
-      me.role !== "participant" ||
-        (me._id === a.target && flags.participant_profile_edit_enabled),
-    );
-    await player(ctx, id, a.target);
-    const row = await ctx.db
-      .query("participant_bios")
-      .withIndex("owner", (q) => q.eq("owner", a.target))
-      .unique();
-    check(row && Object.values(a.data).every((x) => !x || x.length <= 1000));
-    if (a.image) {
-      const meta = await ctx.db.system.get(a.image);
-      check(
-        meta &&
-          meta.size <= 5 * 1024 * 1024 &&
-          ["image/jpeg", "image/png", "image/webp"].includes(
-            meta.contentType ?? "",
-          ),
-      );
-    }
-    await ctx.db.patch(row._id, {
-      ...a.data,
-      ...(a.image ? { image: a.image } : {}),
-    });
+    const { row, me } = await profileEditor(ctx, a.target);
+    check(Object.values(a.data).every((x) => !x || x.length <= 1000));
+    await ctx.db.patch(row._id, a.data);
     await log(ctx, me, "profile", a.target);
   },
 });
-export const upload = mutation({
-  args: {},
-  returns: v.string(),
-  handler: async (ctx) => {
-    const { me, flags } = await access(ctx, [
-      "admin",
-      "quizmaster",
-      "participant",
-    ]);
-    check(me.role !== "participant" || flags.participant_profile_edit_enabled);
-    return ctx.storage.generateUploadUrl();
+export const authorizePhoto = internalMutation({
+  args: { target: profile },
+  returns: v.null(),
+  handler: async (ctx, { target }) => {
+    const { me } = await profileEditor(ctx, target);
+    await limits.limit(ctx, "photo", { key: me._id, throws: true });
+  },
+});
+// Only the server-side encoder may provide a storage ID.
+export const attachPhoto = internalMutation({
+  args: { target: profile, image: v.id("_storage"), data: v.object(bio) },
+  returns: v.null(),
+  handler: async (ctx, a) => {
+    const { row, me } = await profileEditor(ctx, a.target);
+    check(Object.values(a.data).every((x) => !x || x.length <= 1000));
+    await ctx.db.patch(row._id, { ...a.data, image: a.image });
+    if (row.image && row.image !== a.image) await ctx.storage.delete(row.image);
+    await log(ctx, me, "profile photo", a.target);
   },
 });
 export const stage = mutation({

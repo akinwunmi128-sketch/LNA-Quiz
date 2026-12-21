@@ -13,7 +13,10 @@ export type SessionClaims = {
 const encoder = new TextEncoder();
 
 function getSecret() {
-  const secret = process.env.SESSION_SIGNING_SECRET || 'dev-insecure-session-secret-change-me';
+  const secret = process.env.SESSION_SIGNING_SECRET;
+  if (!secret || encoder.encode(secret).length < 32) {
+    throw new Error('Legacy authentication requires a configured signing secret of at least 32 bytes');
+  }
   return encoder.encode(secret);
 }
 

@@ -1,0 +1,22 @@
+TYPE: MCQ
+Q: Which book comes first in the Bible?
+A: Exodus
+B: Genesis
+C: Psalms
+D: Matthew
+ANS: B
+POINTS: 1
+TIME: 15
+
+TYPE: TF
+Q: David defeated Goliath.
+ANS: true
+POINTS: 1
+TIME: 10
+
+TYPE: FIB
+Q: In which town was Jesus born?
+ANS: Bethlehem
+ALIASES: Bethlehem of Judea|Bethlehem of Judaea
+POINTS: 2
+TIME: 20

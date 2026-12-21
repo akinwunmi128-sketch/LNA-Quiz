@@ -13,12 +13,19 @@ const convexClient = convexUrl ? new ConvexReactClient(convexUrl) : null;
  */
 export function ConvexClientProvider({
   children,
+  scope,
 }: {
   children: React.ReactNode;
+  scope: string;
 }) {
   if (!isConvexConfigured() || !convexClient) return <>{children}</>;
   return (
-    <ConvexAuthProvider client={convexClient} shouldHandleCode={false}>
+    <ConvexAuthProvider
+      key={scope}
+      storageNamespace={convexUrl + "-" + scope}
+      client={convexClient}
+      shouldHandleCode={false}
+    >
       {children}
     </ConvexAuthProvider>
   );

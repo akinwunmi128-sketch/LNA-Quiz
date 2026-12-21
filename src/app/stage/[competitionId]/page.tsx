@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
@@ -11,7 +12,8 @@ import { ParticipantIntroSpotlight } from "@/components/stage/ParticipantIntroSp
 import { PodiumReveal } from "@/components/stage/PodiumReveal";
 import { useGameStore } from "@/stores/useGameStore";
 
-export default function StagePage({ params }: { params: { competitionId: string } }) {
+export default function StagePage() {
+  const params = useParams<{ competitionId: string }>();
   return <StageInner competitionId={params.competitionId} />;
 }
 

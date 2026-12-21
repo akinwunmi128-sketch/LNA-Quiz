@@ -1,3 +1,4 @@
+import { limits } from "./limits";
 import { createAccount } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import {
@@ -212,11 +213,14 @@ export const cutover = mutation({
 });
 
 // Reject closed and unknown events before allocating any anonymous accounts.
-export const admission = internalQuery({
-  args: { competition_id: competition },
+export const admission = internalMutation({
+  args: { competition_id: competition, name: v.string() },
   returns: v.boolean(),
-  handler: async (ctx, a) => {
-    const flags = await settings(ctx, a.competition_id);
-    return flags.audience_site_enabled;
+  handler: async (ctx, { competition_id: id, name }) => {
+    const flags = await settings(ctx, id);
+    if (!flags.audience_site_enabled) return false;
+    const key = id + ":" + norm(name);
+    if (!(await limits.limit(ctx, "name", { key })).ok) return false;
+    return (await limits.limit(ctx, "entry", { key: id })).ok;
   },
 });

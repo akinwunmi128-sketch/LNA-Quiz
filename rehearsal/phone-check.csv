@@ -1,0 +1,9 @@
+device_label,network,role,question_delivery_ms,answer_confirmation_ms,reconnected,confirmed_answer_preserved,notes
+Phone 1,,Participant,,,,,
+Phone 2,,Participant,,,,,
+Phone 3,,Participant,,,,,
+Phone 4,,Participant,,,,,
+Phone 5,,Participant,,,,,
+Phone 6,,Participant,,,,,
+Viewer 1,,Audience,,,,,
+Viewer 2,,Audience,,,,,

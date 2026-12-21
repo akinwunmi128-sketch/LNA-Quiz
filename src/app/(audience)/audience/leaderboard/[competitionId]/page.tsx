@@ -1,9 +1,11 @@
 'use client';
+import { useParams } from "next/navigation";
 import { LeaderboardTable } from '@/components/leaderboard/LeaderboardTable';
 import { ThemeBadge } from '@/components/system/ThemeBadge';
 import { KillSwitchGuard } from '@/components/system/KillSwitchGuard';
 
-export default function AudienceLeaderboardCompetitionPage({ params }: { params: { competitionId: string } }) {
+export default function AudienceLeaderboardCompetitionPage() {
+  const params = useParams<{ competitionId: string }>();
   return (
     <KillSwitchGuard site="audience">
     <main className="min-h-[100dvh] overflow-x-hidden px-4 py-6 pb-[calc(1.75rem+env(safe-area-inset-bottom))] md:px-8">

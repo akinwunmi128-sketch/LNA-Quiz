@@ -17,7 +17,7 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Link
-                href="/audience?comp=afc-lna-conference-day-1"
+                href="/audience"
                 className="inline-flex min-h-[56px] items-center justify-center rounded-2xl bg-[#0A08AB] px-7 py-3 text-base font-extrabold text-white shadow-[0_10px_24px_rgba(10,8,171,0.28)] ring-1 ring-[#070580] hover:bg-[#070580]"
               >
                 Join as Audience
@@ -37,9 +37,9 @@ export default function Home() {
               <input
                 id="comp"
                 name="comp"
-                defaultValue="afc-lna-conference-day-1"
+                defaultValue={process.env.NEXT_PUBLIC_COMPETITION_ID || ""}
                 className="min-h-[56px] w-full rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-3 text-[#0D0F0E] outline-none focus:border-[#2563EB] focus:ring-4 focus:ring-[#DBEAFE]"
-                placeholder="afc-lna-conference-day-1"
+                placeholder="Enter event ID"
               />
               <button
                 type="submit"

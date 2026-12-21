@@ -2,9 +2,11 @@
 import type { NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { SESSION_COOKIE, verifySession } from '@/lib/auth/sessionToken';
-import { isDemoMode } from '@/lib/demo/mode';
+import { isConvexConfigured, isDemoMode } from '@/lib/demo/mode';
 
 export async function middleware(request: NextRequest) {
+  if (isConvexConfigured()) return request.nextUrl.pathname.startsWith("/api/") ? new NextResponse(null,{status:404}) : NextResponse.next();
+  if (request.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
   // Frontend Demo Mode: every portal is directly previewable with zero auth/env setup.
   if (isDemoMode()) return NextResponse.next();
 
@@ -69,5 +71,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/quizmaster/:path*', '/participant/play/:path*', '/participant/profile'],
+  matcher: ['/api/auth/:path*','/api/state/:path*','/api/submissions/:path*','/admin/:path*', '/quizmaster/:path*', '/participant/play/:path*', '/participant/profile'],
 };

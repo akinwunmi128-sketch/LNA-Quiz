@@ -1,0 +1,143 @@
+.portal {
+  max-width: 1100px;
+  margin: auto;
+  padding: clamp(14px, 4vw, 44px);
+  color: #111827;
+}
+.portal header,
+.portal .row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.portal header {
+  justify-content: space-between;
+  margin-bottom: 24px;
+  color: var(--fg);
+}
+.portal section,
+.portal details {
+  background: white;
+  border-radius: 22px;
+  box-shadow: 0 8px 28px #1323540b;
+  padding: clamp(18px, 3vw, 32px);
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.portal h1,
+.portal h2,
+.portal summary,
+.portal strong {
+  font-weight: 800;
+}
+.portal h1 {
+  font-size: clamp(24px, 4vw, 42px);
+  line-height: 1.2;
+}
+.portal h2,
+.portal summary {
+  font-size: 19px;
+  margin-bottom: 12px;
+}
+.portal summary {
+  cursor: pointer;
+}
+.portal p {
+  margin: 10px 0;
+  white-space: pre-wrap;
+}
+.portal label {
+  display: block;
+  font-weight: 600;
+  margin: 12px 0;
+}
+.portal :is(input:not([type="checkbox"]), select, textarea) {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid #ccd5e1;
+  padding: 12px;
+  background: white;
+  color: #111827;
+  margin: 6px 0 12px;
+}
+.portal button,
+.portal .button {
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: #0a08ab;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 46px;
+}
+.portal button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.portal .subtle {
+  background: #eef2ff;
+  color: #24248d;
+}
+.portal button:hover:enabled {
+  filter: brightness(1.18);
+}
+.portal small,
+.portal .tag {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.portal .tag {
+  color: #0a08ab;
+  background: #eef2ff;
+  padding: 7px 12px;
+  border-radius: 20px;
+}
+.portal .clock {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(28px, 6vw, 64px);
+  font-weight: 800;
+  margin-left: auto;
+}
+.portal .notice {
+  position: sticky;
+  top: 12px;
+  z-index: 3;
+  background: #fff4d6;
+  color: #663c00;
+  padding: 12px;
+  border-radius: 12px;
+}
+.portal .options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.portal .options button {
+  text-align: left;
+  white-space: normal;
+  font-size: 18px;
+  min-height: 64px;
+}
+.portal li {
+  padding: 10px 0;
+  border-bottom: 1px solid #e6e9f3;
+}
+.portal .intro {
+  animation: enter 0.45s ease-out;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal .intro {
+    animation: none;
+  }
+}

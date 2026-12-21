@@ -1,4 +1,5 @@
 'use client';
+import { useParams } from "next/navigation";
 import Link from 'next/link';
 import { useGameStore } from '@/stores/useGameStore';
 import { DEMO_COMPETITION_NAME } from '@/lib/demo/mode';
@@ -9,7 +10,8 @@ const LINKS = [
   { href: '/admin/participants', label: 'Participants', hint: 'Profiles, bios and live scores' },
 ];
 
-export default function CompetitionDetailPage({ params }: { params: { id: string } }) {
+export default function CompetitionDetailPage() {
+  const params = useParams<{ id: string }>();
   const sessions = useGameStore((s) => s.demoSessions);
   const base = `/admin/competitions/${params.id}`;
   return (

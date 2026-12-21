@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import rateLimiter from "@convex-dev/rate-limiter/test";
 import { convexTest } from "convex-test";
 import { expect, it, vi, afterEach } from "vitest";
 import schema from "../convex/schema";
@@ -9,6 +10,7 @@ afterEach(() => vi.useRealTimers());
 async function setup(selfPaced = false) {
   vi.useFakeTimers();
   const t = convexTest(schema, modules);
+  rateLimiter.register(t);
   async function identity() {
     const { user, sid } = await t.run(async (ctx) => {
       const user = await ctx.db.insert("users", {});
@@ -190,4 +192,53 @@ it("obeys global controls and excludes disqualified competitors", async () => {
   });
   await expect(live()).rejects.toThrow();
   expect(await host.query(api.events.competitors)).toHaveLength(0);
+});
+
+it("limits repeated audience enrollment per event and name, then refills", async () => {
+  const { t, competition_id } = await setup();
+  const enter = (name: string) =>
+    t.mutation(internal.accounts.admission, { competition_id, name });
+  for (let i = 0; i < 8; i++) expect(await enter("Guest")).toBe(true);
+  expect(await enter("  GUEST ")).toBe(false);
+  expect(await enter("Another viewer")).toBe(true);
+  vi.advanceTimersByTime(16000);
+  expect(await enter("Guest")).toBe(true);
+});
+it("rejects storage IDs from profile edits and malformed photo data", async () => {
+  const { client, live, t } = await setup();
+  const { owner: target } = await live();
+  const image = await t.run((ctx) =>
+    ctx.storage.store(new Blob(["fake"], { type: "image/jpeg" })),
+  );
+  const args = { target, data: {}, image };
+  await expect(client.mutation(api.events.saveBio, args)).rejects.toThrow();
+  await expect(
+    client.action(api.photos.save, {
+      target,
+      data: {},
+      pixels: new ArrayBuffer(2),
+      width: 10,
+      height: 10,
+    }),
+  ).rejects.toThrow("Invalid image dimensions");
+});
+
+import { signSession, verifySession } from "../src/lib/auth/sessionToken";
+it("requires a private signing secret for legacy sessions", async () => {
+  const claims = {
+    role: "admin" as const,
+    userId: "staff",
+    fullName: "Operator",
+  };
+  try {
+    vi.stubEnv("SESSION_SIGNING_SECRET", undefined);
+    await expect(signSession(claims)).rejects.toThrow("signing secret");
+    vi.stubEnv("SESSION_SIGNING_SECRET", crypto.randomUUID());
+    const token = await signSession(claims);
+    expect(await verifySession(token)).toMatchObject(claims);
+    vi.stubEnv("SESSION_SIGNING_SECRET", undefined);
+    expect(await verifySession(token)).toBeNull();
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

@@ -35,7 +35,8 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
         const id = competition_id as Id<"competitions">;
         if (role === "audience") {
           if (
-            !(await ctx.runQuery(internal.accounts.admission, {
+            !(await ctx.runMutation(internal.accounts.admission, {
+              name,
               competition_id: id,
             }))
           )

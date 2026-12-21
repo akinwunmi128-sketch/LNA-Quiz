@@ -3,6 +3,7 @@ import { Component, useEffect, useState, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuthActions } from "@convex-dev/auth/react";
 import {
+  useAction,
   useConvexAuth,
   useConvexConnectionState,
   useMutation,
@@ -28,7 +29,13 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   render() {
     return this.state.failed ? (
       <section>
-        Access interrupted. Sign out and check your event or credentials.
+        <p>
+          Access interrupted. Retry after the host reopens the site, or sign out
+          to switch credentials.
+        </p>
+        <button onClick={() => this.setState({ failed: false })}>
+          Retry connection
+        </button>
       </section>
     ) : (
       this.props.children
@@ -291,29 +298,34 @@ function Session({
 function Clock({ data, online }: { data: Data; online: boolean }) {
   const sync = useMutation(api.game.clock),
     [offset, setOffset] = useState<number>(),
-    [now, setNow] = useState(Date.now);
+    [now, setNow] = useState(() => performance.now());
   const { timer_end_timestamp: end, phase, remaining } = data.state;
   useEffect(() => {
     if (!online) return;
     let active = true;
     const sample = async () => {
-      const t = Date.now();
+      const t = performance.now();
       try {
         const server = await sync({});
-        if (active) setOffset(server - (t + Date.now()) / 2);
+        if (active) setOffset(server - (t + performance.now()) / 2);
       } catch {}
     };
     void sample();
     const timer = setInterval(sample, 30000);
+    const resume = () => {
+      if (document.visibilityState === "visible") void sample();
+    };
+    document.addEventListener("visibilitychange", resume);
     return () => {
       active = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", resume);
     };
   }, [online, sync]);
   useEffect(() => {
     if (!end || phase !== "live") return;
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 150);
+    setNow(performance.now());
+    const t = setInterval(() => setNow(performance.now()), 150);
     return () => clearInterval(t);
   }, [end, phase]);
   if (!data.flags.global_clock_enabled || !["live", "paused"].includes(phase))
@@ -490,39 +502,60 @@ function Profile({ data, run }: { data: Data; run: Run }) {
   const target = data.owner,
     profile = useQuery(api.events.biography, { target }),
     save = useMutation(api.events.saveBio),
-    upload = useMutation(api.events.upload);
+    upload = useAction(api.photos.save);
   if (!profile) return null;
   const values: Record<string, unknown> = profile;
   return (
     <details>
       <summary>My profile</summary>
+      {profile.image && (
+        <div
+          role="img"
+          aria-label="Profile photo"
+          className="size-32 rounded-full bg-cover bg-center"
+          style={{ backgroundImage: 'url("' + profile.image + '")' }}
+        />
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
           void run(async () => {
             const file = form.get("photo") as File;
-            let image: Id<"_storage"> | undefined;
-            if (file.size) {
-              if (
-                file.size > 5 * 1024 * 1024 ||
-                !["image/jpeg", "image/png", "image/webp"].includes(file.type)
-              )
-                throw Error("Select a JPG, PNG or WebP under 5 MB");
-              const res = await fetch(await upload({}), {
-                method: "POST",
-                body: file,
-              });
-              if (!res.ok) throw Error("Upload failed");
-              image = (await res.json()).storageId;
+            const data = Object.fromEntries(
+              fields.map((k) => [k, String(form.get(k) || "")]),
+            );
+            if (!file.size) return save({ target, data });
+            if (
+              file.size > 5 * 1024 * 1024 ||
+              !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+            )
+              throw Error("Select a JPG, PNG or WebP under 5 MB");
+            const bitmap = await createImageBitmap(file);
+            try {
+              const scale = Math.min(
+                1,
+                448 / Math.max(bitmap.width, bitmap.height),
+              );
+              const canvas = document.createElement("canvas");
+              const width = (canvas.width = Math.max(
+                1,
+                Math.round(bitmap.width * scale),
+              ));
+              const height = (canvas.height = Math.max(
+                1,
+                Math.round(bitmap.height * scale),
+              ));
+              const ctx = canvas.getContext("2d");
+              if (!ctx) throw Error("Photo processing unavailable");
+              ctx.fillStyle = "white";
+              ctx.fillRect(0, 0, width, height);
+              ctx.drawImage(bitmap, 0, 0, width, height);
+              const pixels = ctx.getImageData(0, 0, width, height).data.buffer;
+              await upload({ target, data, width, height, pixels });
+            } finally {
+              bitmap.close();
             }
-            await save({
-              target,
-              image,
-              data: Object.fromEntries(
-                fields.map((k) => [k, String(form.get(k) || "")]),
-              ),
-            });
           }, "Profile saved");
         }}
       >

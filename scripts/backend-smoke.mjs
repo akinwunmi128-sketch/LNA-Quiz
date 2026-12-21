@@ -178,3 +178,51 @@ await admin.action(api.accounts.provision, {
 await assert.rejects(h.query(game.live));
 assert(Number.isFinite(await admin.mutation(game.clock)));
 console.log("Role restrictions, audience closure and host rotation OK");
+await admin.mutation(events.moderate, {
+  target,
+  reason: "Timed round rehearsal",
+  disqualify: false,
+});
+const transition = async (command, sid) => {
+  const { state } = await admin.query(game.live);
+  await admin.mutation(game.control, {
+    version: state.state_version,
+    command,
+    session_id: sid,
+  });
+};
+await transition("end", session_id);
+const timed = await admin.mutation(game.create, {
+  title: "Clock",
+  summary: "",
+  rules: "",
+  duration: 60,
+  selfPaced: false,
+  questions: [
+    {
+      prompt: "Timed",
+      type: "true_false",
+      options: ["true", "false"],
+      accepted: ["true"],
+      points: 1,
+      timeLimit: 1,
+    },
+  ],
+});
+await transition("open", timed);
+await transition("start", timed);
+const timedSnapshot = await live();
+assert.equal(
+  timedSnapshot.state.timer_end_timestamp - timedSnapshot.state.start,
+  1000,
+);
+for (let i = 0; i < 30 && (await live()).state.phase === "live"; i++)
+  await new Promise((r) => setTimeout(r, 100));
+assert.equal((await live()).state.phase, "locked");
+await assert.rejects(
+  player.mutation(game.submit, {
+    question_id: timedSnapshot.question._id,
+    answer: "true",
+  }),
+);
+console.log("Automatic timer lock and late answer rejection OK");

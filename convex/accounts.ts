@@ -1,0 +1,222 @@
+import { createAccount } from "@convex-dev/auth/server";
+import { internal } from "./_generated/api";
+import {
+  action,
+  internalAction,
+  internalMutation,
+  internalQuery,
+  mutation,
+  type ActionCtx,
+} from "./_generated/server";
+import { v } from "convex/values";
+import { competition, controls, staff } from "./schema";
+import { access, check, log, norm, settings } from "./access";
+import type { Id } from "./_generated/dataModel";
+
+const login = { competition_id: competition, role: staff, name: v.string() };
+export const lookup = internalQuery({
+  args: login,
+  handler: async (ctx, a) => {
+    const p = await ctx.db
+      .query("users_profile")
+      .withIndex("login", (q) =>
+        q
+          .eq("competition_id", a.competition_id)
+          .eq("role", a.role)
+          .eq("login", norm(a.name)),
+      )
+      .unique();
+    if (!p || p.disabled) return null;
+    const day =
+      a.role === "participant" && !!(await ctx.db.get(a.competition_id))?.day;
+    const link = await ctx.db
+      .query("bindings")
+      .withIndex("owner", (q) => q.eq("owner", p._id).eq("day", day))
+      .unique();
+    return link ? { key: link.key, day } : null;
+  },
+});
+const cred = { key: v.string(), user: v.id("users") };
+export const join = internalMutation({
+  args: { competition_id: competition, name: v.string(), ...cred },
+  handler: async (ctx, a) => {
+    check((await settings(ctx, a.competition_id)).audience_site_enabled);
+    const owner = await ctx.db.insert("users_profile", {
+      competition_id: a.competition_id,
+      role: "audience",
+      full_name: a.name,
+      login: a.key,
+      disabled: false,
+      score: 0,
+      elapsed: 0,
+    });
+    await ctx.db.insert("bindings", {
+      owner,
+      user: a.user,
+      key: a.key,
+      day: false,
+    });
+  },
+});
+async function account(ctx: ActionCtx, secret: string) {
+  check(secret.trim() && secret.length <= 256, "Invalid password");
+  const key = crypto.randomUUID();
+  const { user } = await createAccount(ctx, {
+    provider: "quiz",
+    account: { id: key, secret },
+    profile: {},
+  });
+  return { key, user: user._id };
+}
+export const bootstrap = internalAction({
+  args: { title: v.string(), email: v.string(), password: v.string() },
+  returns: competition,
+  handler: async (ctx, a): Promise<Id<"competitions">> => {
+    check(
+      a.email.includes("@") && a.password.length >= 14 && a.title.trim(),
+      "Invalid setup",
+    );
+    return ctx.runMutation(internal.accounts.initialize, {
+      title: a.title,
+      email: a.email,
+      credential: await account(ctx, a.password),
+    });
+  },
+});
+export const initialize = internalMutation({
+  args: { title: v.string(), email: v.string(), credential: v.object(cred) },
+  handler: async (ctx, a) => {
+    const competition_id = await ctx.db.insert("competitions", {
+      title: a.title,
+      day: false,
+    });
+    const owner = await ctx.db.insert("users_profile", {
+      competition_id,
+      role: "admin",
+      login: norm(a.email),
+      full_name: a.email,
+      disabled: false,
+      score: 0,
+      elapsed: 0,
+    });
+    await ctx.db.insert("bindings", { owner, ...a.credential, day: false });
+    await ctx.db.insert("system_controls", {
+      competition_id,
+      ...(Object.fromEntries(
+        Object.keys(controls).map((k) => [
+          k,
+          k !== "audience_prediction_locked",
+        ]),
+      ) as Record<keyof typeof controls, boolean>),
+    });
+    await ctx.db.insert("game_state", {
+      competition_id,
+      phase: "ready",
+      position: 0,
+      state_version: 0,
+      elapsed: 0,
+      fields: [],
+      podium: [],
+    });
+    return competition_id;
+  },
+});
+export const admin = internalQuery({
+  args: {},
+  handler: async (ctx) => (await access(ctx, ["admin"])).id,
+});
+const member = {
+  name: v.string(),
+  role: v.union(v.literal("participant"), v.literal("quizmaster")),
+};
+export const provision = action({
+  args: {
+    ...member,
+    pastor: v.optional(v.string()),
+    rotate: v.optional(v.boolean()),
+  },
+  returns: v.object({ owner: v.id("users_profile"), password: v.string() }),
+  handler: async (
+    ctx,
+    a,
+  ): Promise<{ owner: Id<"users_profile">; password: string }> => {
+    await ctx.runQuery(internal.accounts.admin, {});
+    check(a.name.trim() && a.name.length <= 100, "Invalid name");
+    const password = crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+    const first = await account(
+      ctx,
+      a.role === "participant" ? norm(a.pastor ?? "") : password,
+    );
+    const second =
+      a.role === "participant" ? await account(ctx, password) : undefined;
+    const owner = await ctx.runMutation(internal.accounts.register, {
+      name: a.name,
+      role: a.role,
+      first,
+      second,
+      rotate: !!a.rotate,
+    });
+    return { owner, password };
+  },
+});
+export const register = internalMutation({
+  args: {
+    ...member,
+    rotate: v.boolean(),
+    first: v.object(cred),
+    second: v.optional(v.object(cred)),
+  },
+  handler: async (ctx, a) => {
+    const { id, me } = await access(ctx, ["admin"]);
+    const login = norm(a.name);
+    const old = await ctx.db
+      .query("users_profile")
+      .withIndex("login", (q) =>
+        q.eq("competition_id", id).eq("role", a.role).eq("login", login),
+      )
+      .unique();
+    check(!!old === a.rotate, "Check name and rotation setting");
+    const owner = old
+      ? old._id
+      : await ctx.db.insert("users_profile", {
+          competition_id: id,
+          full_name: a.name.trim(),
+          role: a.role,
+          login,
+          score: 0,
+          elapsed: 0,
+          disabled: false,
+        });
+    if (old)
+      for (const link of await ctx.db
+        .query("bindings")
+        .withIndex("owner", (q) => q.eq("owner", owner))
+        .collect())
+        await ctx.db.delete(link._id);
+    if (!old && a.second) await ctx.db.insert("participant_bios", { owner });
+    await ctx.db.insert("bindings", { owner, ...a.first, day: false });
+    if (a.second)
+      await ctx.db.insert("bindings", { owner, ...a.second, day: true });
+    await log(ctx, me, old ? "rotate" : "create", owner);
+    return owner;
+  },
+});
+export const cutover = mutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const { id, me } = await access(ctx, ["admin"]);
+    await ctx.db.patch(id, { day: true });
+    await log(ctx, me, "quiz day");
+  },
+});
+
+// Reject closed and unknown events before allocating any anonymous accounts.
+export const admission = internalQuery({
+  args: { competition_id: competition },
+  returns: v.boolean(),
+  handler: async (ctx, a) => {
+    const flags = await settings(ctx, a.competition_id);
+    return flags.audience_site_enabled;
+  },
+});

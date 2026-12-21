@@ -7,9 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "seed:rehearsal": "tsx scripts/seed-rehearsal.ts"
+    "seed:rehearsal": "tsx scripts/seed-rehearsal.ts",
+    "test:backend": "vitest run scripts/backend.test.ts",
+    "check:backend": "tsc -p convex --noEmit",
+    "smoke:backend": "node --env-file=.env.local scripts/backend-smoke.mjs"
   },
   "dependencies": {
+    "@auth/core": "^0.41.3",
+    "@convex-dev/auth": "^0.0.100",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "clsx": "^2.1.1",
@@ -17,6 +22,7 @@
     "framer-motion": "^15.0.3",
     "idb-keyval": "^6.3.0",
     "jose": "^6.3.1",
+    "lucia": "^3.2.2",
     "mammoth": "^1.13.1",
     "next": "14.2.35",
     "pdf-parse": "^2.4.5",
@@ -31,11 +37,14 @@
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",
+    "convex-test": "^0.0.76",
     "eslint": "^8",
     "eslint-config-next": "14.2.35",
     "postcss": "^8",
+    "prettier": "^3.10.3",
     "tailwindcss": "^3.4.1",
     "tsx": "^4.23.16",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }

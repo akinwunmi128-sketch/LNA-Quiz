@@ -36,10 +36,57 @@ export function normalizeAnswerType(raw?: string, qType?: QuestionType | null): 
   return null;
 }
 
+// Keep fields together across Markdown paragraph breaks and PDF pages.
 function splitBlocks(raw: string): string[] {
-  return raw.replace(/\r\n/g, '\n').split(/\n\s*(?:---+|\*\*\*+)\s*\n|\n{2,}/g).map(s => s.trim()).filter(Boolean);
+  const blocks: string[] = [];
+  let lines: string[] = [];
+  let gap = false;
+  const flush = () => {
+    if (lines.length) blocks.push(lines.join('\n'));
+    lines = [];
+  };
+  const source = raw.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').split('\n');
+  const firstNumber = source.findIndex(l => /^\s*(?:#+\s*)?(?:\*\*)?(?:q(?:uestion)?\s*)?\d+[.):\-]/i.test(l));
+  const skipTitle = firstNumber > 0 && !source.slice(0, firstNumber).some(l => /(?:type|question|q|ans|answer)\s*:/i.test(l));
+  const lastAnswer = source.reduce((last, line, i) => /(?:ans|answer)\s*\**\s*[:\-–—]/i.test(line) ? i : last, -1);
+  for (const [index,original] of source.entries()) {
+    if (skipTitle && index < firstNumber) continue;
+    const heading = /^\s*#{1,6}\s/.test(original);
+    let line = original.trim().replace(/^#{1,6}\s+/, '').replace(/^[-*+•>]\s+/, '')
+      .replace(/\*\*|__([^_\n]+)__/g, (_, text) => text ?? '')
+      .replace(/^\*([^*]+)\*$/, '$1').replace(/^✅\s*/, '').trim();
+    if (!line || /^[-*=]{3,}$/.test(line)) { gap = true; continue; }
+    if (/^```/.test(line) || /^page \d+(?: of \d+)?$/i.test(line)) continue;
+    const numbered = line.match(/^(?:(?:q(?:uestion)?\s*#?\s*)?(\d+)[.):\-]\s*|(?:q(?:uestion)?\s*#?\s*)\d+\s*$)(.*)$/i);
+    if (numbered) line = numbered[2].replace(/^(?:Q|Question)\s*:\s*/i, '');
+    else {
+      line = line.replace(/^\(?([A-D])[.)]\s*/i, '$1: ')
+        .replace(/^(?:correct[ _]answer|answer|ans)\s*[:\-–—]\s*/i, 'ANS: ');
+    }
+    const field = /^(?:type|question type|answer[ _]type|ans|[a-d]|points|time|time_limit_sec|aliases|accepted_aliases)\s*:/i.test(line);
+    const prompt = /^(?:q|question|prompt)\s*:/i.test(line);
+    if (heading && !numbered && !prompt && !field && !line.endsWith('?')) continue;
+    if (heading && line.endsWith('?') && lines.some(l => /^ANS:/i.test(l))) flush();
+    const hasPrompt = lines.some(l => /^Q:/i.test(l));
+    const answered = lines.some(l => /^ANS:/i.test(l));
+    const startsType = /^(?:type|question type)\s*:/i.test(line);
+    if ((numbered && hasPrompt) || (gap && hasPrompt && (prompt || startsType || (!field && answered))) ||
+        (answered && (prompt || startsType) && index < lastAnswer)) flush();
+    if (numbered || prompt) {
+      if (numbered && !hasPrompt && !lines.some(l => /^(?:type|answer_type):/i.test(l))) lines = [];
+      lines.push('Q: ' + line.replace(/^(?:Q|Question|Prompt)\s*:\s*/i, ''));
+    } else if (field) {
+      lines.push(line);
+    } else if (!lines.length || (!hasPrompt && !/^(?:ans|[a-d]):/i.test(lines[lines.length-1]))) {
+      lines.push('Q: ' + line);
+    } else {
+      lines[lines.length-1] += ' ' + line;
+    }
+    gap = false;
+  }
+  flush();
+  return blocks;
 }
-
 function parseBlock(block: string): Partial<ParsedQuestionDraft> {
   const lines = block.split(/\n/).map(l => l.trim()).filter(Boolean);
   const draft: Partial<ParsedQuestionDraft> = { prompt: '', options: [], acceptedAliases: [], errors: [], warnings: [] };
@@ -111,7 +158,16 @@ function normalizeDraft(partial: Partial<ParsedQuestionDraft>): ParsedQuestionDr
     if (options.some(o => o.text.length > 500)) errors.push('Each option must fit within 500 characters.');
     const keys = new Set(options.map(o => o.key));
     if (keys.size !== options.length) errors.push('Duplicate option keys.');
-    correctAnswer = correctAnswer.toUpperCase();
+    const marked = correctAnswer.match(/^\(?([a-d])(?:[.)]|:|\s*[-–—])\s*(.*)$/i);
+    const byText = options.find(o => o.text.trim().toLowerCase() === correctAnswer.toLowerCase());
+    if (marked && !byText) {
+      const option = options.find(o => o.key === marked[1].toUpperCase());
+      if (marked[2] && option?.text.toLowerCase() !== marked[2].trim().toLowerCase())
+        errors.push('Answer letter and text disagree.');
+      correctAnswer = marked[1];
+    }
+    correctAnswer = keys.has(correctAnswer.toUpperCase() as 'A'|'B'|'C'|'D')
+      ? correctAnswer.toUpperCase() : byText?.key ?? correctAnswer;
     if (!correctAnswer) errors.push('Missing correct answer (ANS).');
     else if (!keys.has(correctAnswer as 'A'|'B'|'C'|'D')) errors.push('ANS must match one of the provided options.');
   }
@@ -147,21 +203,40 @@ export function parseQuestionsFromText(raw: string): ParsedQuestionDraft[] {
 }
 
 export async function extractPdfText(file: File): Promise<string> {
-  const pdfjs = await import('pdfjs-dist');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const lib = pdfjs as any;
-  if (lib.GlobalWorkerOptions && !lib.GlobalWorkerOptions.workerSrc) {
-    lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + (lib.version || '4.0.379') + '/pdf.worker.min.mjs';
+  const lib = await import('pdfjs-dist');
+  lib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
+  const task = lib.getDocument({data: await file.arrayBuffer()});
+  const lines: string[] = [];
+  try {
+    const pdf = await task.promise;
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      let line = '';
+      let y: number | undefined;
+      let end = 0;
+      const flush = () => {
+        if (line.trim()) lines.push(line.trim());
+        line = '';
+      };
+      for (const item of content.items) {
+        if (!('str' in item)) continue;
+        const x = item.transform[4];
+        const baseline = item.transform[5];
+        if (y !== undefined && Math.abs(y - baseline) > Math.max(2, item.height * 0.4)) flush();
+        if (line && x - end > item.height * 0.15) line += ' ';
+        line += item.str;
+        y = baseline;
+        end = x + item.width;
+        if (item.hasEOL) flush();
+      }
+      flush();
+      page.cleanup();
+    }
+    return lines.join('\n');
+  } finally {
+    await task.destroy();
   }
-  const data = await file.arrayBuffer();
-  const pdf = await lib.getDocument({ data }).promise;
-  let out = '';
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    out += content.items.map((it: { str?: string }) => it.str || '').join(' ') + '\n';
-  }
-  return out;
 }
 
 export async function parseQuestionFile(file: File): Promise<ParsedQuestionDraft[]> {

@@ -443,3 +443,24 @@ it("keeps wrapped PDF lines and rejects conflicting answer keys",()=>{
   expect(rows[0]).toMatchObject({prompt:"Where was Jesus born?",correctAnswer:"B",isValid:true});
   expect(rows[1].isValid).toBe(false);
 });
+
+it("matches a separate answer key by round and number, preserving alternatives", () => {
+  const rows = parseQuestionsFromText([
+    "# Quiz", "Instructions here", "## Round 1: First", "1. Which place?", "2. Who?",
+    "## Round 2: Last", "1. Choose", "- A) Red", "- B) Blue",
+    "## Answer Key 🎁", "### Round 2", "1. B. Blue",
+    "### Round 1", "2. Andrew | Andy (John 1:40)", '1. "Home"'
+  ].join("\n"));
+  expect(rows.map(r=>[r.round,r.correctAnswer,r.isValid])).toEqual([
+    ["1","Home",true],["1","Andrew",true],["2","B",true]
+  ]);
+  expect(rows[1].acceptedAliases).toEqual(["Andy"]);
+});
+it.each(["1. First","1. First\n1. Again\n2. Last","1. First\n2. Last\n3. Extra"])("rejects incomplete or ambiguous answer keys %s", key=>{
+  expect(()=>parseQuestionsFromText("1. One?\n2. Two?\nAnswers:\n"+key)).toThrow();
+});
+it("preserves fractions and allows alternate text answers in inline questions",()=>{
+  const rows=parseQuestionsFromText("Q: Fraction?\nANS: 1/2\n\nQ: Relationship?\nAnswer: They were cousins/relatives (Luke 1:36)");
+  expect(rows[0].correctAnswer).toBe("1/2");
+  expect(rows[1].acceptedAliases).toContain("relatives");
+});

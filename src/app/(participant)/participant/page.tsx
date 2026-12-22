@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {useAccess,useEvent,EventField} from "@/components/live/context";
 import { useEffect, useState } from "react";
 import { ConnectionBadge } from "@/components/system/ConnectionBadge";
 import { DigitalClock } from "@/components/clock/DigitalClock";
@@ -18,6 +19,11 @@ function initials(name: string) {
 }
 
 export default function ParticipantPage() {
+  const access=useAccess();
+  const live=useEvent();
+  const [eventId,setEventId]=useState(access?.eventId??"");
+  const [sending,setSending]=useState(false);
+  const [failure,setFailure]=useState("");
   const gameState = useGameStore((s) => s.gameState);
   const activeQuestion = useGameStore((s) => s.activeQuestion);
   const activeSession = useGameStore((s) => s.activeSession);
@@ -28,7 +34,8 @@ export default function ParticipantPage() {
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [phase, setPhase] = useState<"rehearsal" | "quiz_day">("rehearsal");
-  const [joined, setJoined] = useState(false);
+  const [demoJoined, setJoined] = useState(false);
+  const joined=access?!!live:demoJoined;
   const [answer, setAnswer] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [lockMs, setLockMs] = useState<number | null>(null);
@@ -37,6 +44,7 @@ export default function ParticipantPage() {
 
   useEffect(() => {
     setMounted(true);
+    if(!isDemoMode())return;
     const session = getDemoSession();
     if (session?.fullName) {
       setFullName(session.fullName);
@@ -44,8 +52,8 @@ export default function ParticipantPage() {
     }
   }, []);
 
-  const displayName = (mounted ? (fullName || getDemoSession()?.fullName) : "") || "Participant";
-  const myRow = leaderboard.find((r) => r.displayName.toLowerCase() === displayName.toLowerCase()) ?? leaderboard[0];
+  const displayName = (mounted ? (live?.name || fullName || (isDemoMode()?getDemoSession()?.fullName:"")) : "") || "Participant";
+  const myRow = leaderboard.find((r) => r.displayName.toLowerCase() === displayName.toLowerCase()) ?? (live?undefined:leaderboard[0]);
   const score = mounted ? (myRow?.totalScore ?? 0) : 0;
   const prompt = activeQuestion?.prompt || "Waiting for the Quizmaster to push the next question...";
   const isTextInput = activeQuestion?.answerType === "text_input" || activeQuestion?.questionType === "fill_in_blank";
@@ -59,7 +67,7 @@ export default function ParticipantPage() {
       : [{ key: "A" as const, text: "Option A" }, { key: "B" as const, text: "Option B" }, { key: "C" as const, text: "Option C" }, { key: "D" as const, text: "Option D" }]);
   const displayOptions = options;
 
-  const canSubmit = joined && !!activeQuestion && !!gameState?.acceptingSubmissions && !submitted && !gameState?.isAnswerReveal;
+  const canSubmit = !sending && (!access || access.online) && joined && !!activeQuestion && !!gameState?.acceptingSubmissions && !submitted && !gameState?.isAnswerReveal;
   const totalQ = activeSession?.totalQuestions ?? 5;
   const qNum = Math.max(1, (gameState?.activeQuestionIndex ?? 0) + 1);
   const progress = Math.min(100, Math.round((qNum / totalQ) * 100));
@@ -72,6 +80,21 @@ export default function ParticipantPage() {
   const submitAnswer = async (value: string) => {
     if (!value || !canSubmit) return;
     const started = performance.now();
+    if(live){
+      setSending(true);
+      setFailure("");
+      try{
+        const choice=activeQuestion!.options.find(o=>o.key===value);
+        await live.submit(choice?.text??value);
+        if(useGameStore.getState().activeQuestion?.id===activeQuestion!.id){
+          setAnswer(value);
+          setSubmitted(true);
+          setLockMs(Math.max(1,Math.round(performance.now()-started)));
+        }
+      }catch{setFailure("Answer not confirmed. Check the timer and connection.")}
+      finally{setSending(false)}
+      return;
+    }
     setAnswer(value);
     setSubmitted(true); // optimistic <100ms lock-in
     setLockMs(Math.max(1, Math.round(performance.now() - started)));
@@ -86,17 +109,12 @@ export default function ParticipantPage() {
           localId: crypto.randomUUID(),
           responseTimeMs: Math.max(900, Math.round(((gameState?.timerDurationSec ?? 10) * 1000) / 3)),
         });
-      } else {
-        await fetch("/api/submissions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ localId: crypto.randomUUID(), competitionId: gameState?.competitionId, sessionId: gameState?.sessionId, questionId: activeQuestion!.id, answer: value, responseTimeMs: 1200, source: "participant" }),
-        });
       }
-    } catch { /* optimistic lock-in preserved */ }
+    } catch {setSubmitted(false)}
   };
 
   const join = () => {
+    if(access)return access.login(fullName,password,eventId);
     if (!fullName || !password) return;
     if (isDemoMode()) demoLogin("participant", fullName, gameState?.competitionId ?? DEMO_COMPETITION_ID);
     setJoined(true);
@@ -107,10 +125,20 @@ export default function ParticipantPage() {
   const [lastQid, setLastQid] = useState(qid);
   if (qid !== lastQid) { setLastQid(qid); setSubmitted(false); setAnswer(""); setLockMs(null); }
 
+  const confirmed=live?.data.submitted;
+  useEffect(()=>{
+    setFailure("");
+    if(confirmed!=null){
+      setSubmitted(true);
+      setAnswer(activeQuestion?.options.find(o=>o.text===confirmed)?.key??confirmed);
+    }
+  },[confirmed,qid,activeQuestion]);
+
   return (
     <KillSwitchGuard site="participant">
       <main className="min-h-[100dvh] overflow-x-hidden px-3.5 py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 md:px-8 md:py-8">
         <div className="mx-auto max-w-6xl">
+          {failure&&<p role="alert">{failure}</p>}
           {/* Top bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -144,6 +172,7 @@ export default function ParticipantPage() {
                 <h2 className="mt-2 font-display text-2xl font-extrabold text-[#0D0F0E] sm:text-3xl">Join the live quiz</h2>
                 <p className="mt-2 text-sm text-slate-500 sm:text-base">Use your full name and the active password for this phase.</p>
                 <div className="mt-5 grid gap-4">
+                  {access&&<EventField value={eventId} onChange={setEventId}/>}
                   <label className="block"><span className="text-sm font-semibold text-slate-600">Full name</span><input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" className="mt-2 min-h-[52px] w-full rounded-2xl border border-[#CBD5E1] bg-[#F1F5F9] px-4 py-3 text-base text-[#0D0F0E] outline-none focus:border-[#0A08AB] focus:ring-4 focus:ring-[#0A08AB]/15" placeholder="Your full name" /></label>
                   <label className="block"><span className="text-sm font-semibold text-slate-600">Password</span><input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="off" className="mt-2 min-h-[52px] w-full rounded-2xl border border-[#CBD5E1] bg-[#F1F5F9] px-4 py-3 text-base text-[#0D0F0E] outline-none focus:border-[#0A08AB] focus:ring-4 focus:ring-[#0A08AB]/15" placeholder={phase === "rehearsal" ? "Branch Pastor's Name" : "Quiz day password"} /></label>
                   <div className="grid grid-cols-2 gap-2">
@@ -335,9 +364,9 @@ export default function ParticipantPage() {
                     {/* Action strip */}
                     <div className="mt-6 flex flex-wrap items-center gap-3">
                       <div className="min-h-[52px] rounded-2xl bg-white ring-1 ring-[#CBD5E1] flex items-center justify-center px-3">
-                        <MalpracticeDrawer enabled={!!gameState?.sessionId} label="Flag issues" />
+                        {!live && <MalpracticeDrawer enabled={!!gameState?.sessionId} label="Flag issues" />}
                       </div>
-                      {(activeSession?.allowSelfAdvance || (isDemoMode() && (submitted || !!gameState?.isAnswerReveal))) && (
+                      {(!live && (activeSession?.allowSelfAdvance || (isDemoMode() && (submitted || !!gameState?.isAnswerReveal)))) && (
                         <button
                           onClick={async () => { await run("NEXT_QUESTION", { competitionId: DEMO_COMPETITION_ID }, "quizmaster"); setSubmitted(false); setAnswer(""); }}
                           className="min-h-[52px] rounded-2xl bg-[#0A08AB] px-5 py-3 text-sm font-extrabold text-white shadow-lime ring-1 ring-[#070580] hover:bg-[#070580]"

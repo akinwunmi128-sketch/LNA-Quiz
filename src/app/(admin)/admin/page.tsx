@@ -1,4 +1,6 @@
 "use client";
+import {useEvent} from "@/components/live/context";
+import {Admin,Builder} from "@/components/live/Host";
 import { useState } from "react";
 function Icon({ d, className }: { d: string; className?: string }) {
   return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d={d} /></svg>;
@@ -51,6 +53,9 @@ export default function AdminPage() {
   const scoreAdjustments = useGameStore((s) => s.scoreAdjustments);
   const participantCount = participants.length;
   const run = useLiveAction();
+  const live=useEvent();
+  const eventId=live?.data.competition._id??DEMO_COMPETITION_ID;
+  const eventName=live?.data.competition.title??DEMO_COMPETITION_NAME;
   const [roster, setRoster] = useState<string | null>(null);
   const [copiedRoster, setCopiedRoster] = useState(false);
   const [firedAnimation, setFiredAnimation] = useState<string | null>(null);
@@ -63,7 +68,7 @@ export default function AdminPage() {
 
   const sessionConfig = activeSession ? sessionConfigs[activeSession.id] : undefined;
   const rounds = sessionConfig?.rounds ?? [];
-  const sessionCode = sessionConfig?.code ?? "------";
+  const sessionCode = live?eventId:sessionConfig?.code ?? "------";
   const scoreParticipantId = scoreTarget || participants[0]?.id || "";
 
   const enabled = (key: keyof SystemControls) => controls?.[key] !== false;
@@ -151,9 +156,9 @@ export default function AdminPage() {
   };
 
   const telemetry = [
-    ["Active connections", String(presence.activeCompetitorCount + presence.connectedAudienceCount)],
-    ["Competitor answers", `${tracker?.answeredCount ?? 0} / ${tracker?.activeCompetitorCount ?? 5}`],
-    ["Audience online", String(presence.connectedAudienceCount)],
+    [live?"Competitors online":"Active connections", String(presence.activeCompetitorCount + presence.connectedAudienceCount)],
+    ["Competitor answers", `${tracker?.answeredCount ?? 0} / ${tracker?.activeCompetitorCount ?? (live?participantCount:5)}`],
+    ["Audience online", live?"—":String(presence.connectedAudienceCount)],
     ["State version", String(gameState?.stateVersion ?? 1)],
   ];
 
@@ -164,12 +169,12 @@ export default function AdminPage() {
           <div>
             <p className="text-xs font-extrabold uppercase tracking-[0.24em] text-slate-500">Admin Master Control</p>
             <h1 className="mt-2 font-display text-3xl font-extrabold text-[#0D0F0E] md:text-4xl">Operations Dashboard</h1>
-            <p className="mt-1 text-sm text-slate-500">{DEMO_COMPETITION_NAME}</p>
+            <p className="mt-1 text-sm text-slate-500">{eventName}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <ThemeBadge />
-            <ShowQrButton competitionId={DEMO_COMPETITION_ID} competitionName={DEMO_COMPETITION_NAME} />
-            <a href="/stage/afc-lna-conference-day-1" target="_blank" rel="noreferrer noopener" className="inline-flex min-h-[44px] items-center rounded-2xl bg-[#0D0F0E] px-4 py-2 text-sm font-bold text-white ring-1 ring-[#0D0F0E] hover:bg-black">
+            <ShowQrButton competitionId={eventId} competitionName={eventName} />
+            <a href={"/stage/"+eventId+(live?"?operator=admin":"")} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-[44px] items-center rounded-2xl bg-[#0D0F0E] px-4 py-2 text-sm font-bold text-white ring-1 ring-[#0D0F0E] hover:bg-black">
               Open Stage Projector
             </a>
             <ConnectionBadge />
@@ -199,9 +204,9 @@ export default function AdminPage() {
                 <div>
                   <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Sessions &amp; rounds</p>
                   <h2 className="mt-1.5 font-display text-xl font-extrabold text-[#0D0F0E]">Multi-session control</h2>
-                  <p className="mt-1 text-sm text-slate-500">Create, switch, and shape the 4-round blueprint. Each session gets a unique 6-character join code.</p>
+                  <p className="mt-1 text-sm text-slate-500">{live?"Create a round with questions, then select it to open it.":"Create, switch, and shape the 4-round blueprint. Each session gets a unique 6-character join code."}</p>
                 </div>
-                <span className="rounded-xl bg-[#0A08AB] px-4 py-2 font-mono text-lg font-extrabold tracking-[0.2em] text-white shadow-sm ring-1 ring-[#070580]">{sessionCode}</span>
+                <span className="rounded-xl bg-[#0A08AB] px-4 py-2 font-mono text-lg font-extrabold break-all tracking-[0.2em] text-white shadow-sm ring-1 ring-[#070580]">{sessionCode}</span>
               </div>
 
               <p className="mt-5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#0A08AB]">Active session</p>
@@ -217,12 +222,15 @@ export default function AdminPage() {
                   >
                     <span className="truncate text-sm font-bold">{s.title}</span>
                     <span className={cn("shrink-0 font-mono text-xs font-extrabold tracking-[0.14em]", s.id === activeSession?.id ? "text-white/85" : "text-[#0A08AB]")}>
-                      {sessionConfigs[s.id]?.code ?? "------"}
+                      {live?s.status:sessionConfigs[s.id]?.code ?? "------"}
                     </span>
                   </button>
                 ))}
               </div>
 
+              {live ? (
+                <div className="portal"><Builder run={live.run}/></div>
+              ) : <>
               <div className="mt-3 flex flex-wrap gap-2">
                 <input
                   value={newSessionTitle}
@@ -303,7 +311,7 @@ export default function AdminPage() {
                   ))}
                 </select>
                 <button onClick={addRound} className="min-h-[44px] rounded-xl bg-[#0A08AB] px-5 text-sm font-extrabold text-white transition-colors hover:bg-[#070580]">Add round</button>
-              </div>
+              </div></>}
             </div>
 
             <div className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#E2E8F0]">
@@ -385,6 +393,9 @@ export default function AdminPage() {
             <div className="rounded-[28px] bg-white p-6 shadow-card">
               <h2 className="font-display text-xl font-extrabold text-[#0D0F0E]">Credentials (two-phase)</h2>
               <p className="mt-1 text-sm text-slate-500">Phase 1: Branch Pastor&apos;s Name (rehearsal). Phase 2: Admin-generated quiz-day passwords.</p>
+              {live ? (
+                <div className="portal"><Admin data={live.data} run={live.run}/></div>
+              ) : <>
               <p className="mt-3 rounded-xl bg-[#F8FAF9] px-3 py-2 text-xs text-slate-600 ring-1 ring-[#CBD5E1]">Click <span className="font-semibold text-[#0D0F0E]">Generate</span> to create fresh quiz-day login passwords for each competitor, then <span className="font-semibold text-[#0D0F0E]">Copy</span> or <span className="font-semibold text-[#0D0F0E]">Download</span> to share.</p>
               <div className="mt-4 flex flex-wrap gap-3">
                 <button onClick={generateRoster} className="min-h-[52px] rounded-2xl bg-[#0A08AB] px-5 py-2.5 font-extrabold text-white shadow-lime ring-1 ring-[#0A08AB] hover:bg-[#070580]">Generate quiz-day roster</button>
@@ -400,7 +411,7 @@ export default function AdminPage() {
                   <textarea readOnly value={roster} className="w-full rounded-2xl bg-[#F8FAF9] px-4 py-3 font-mono text-xs text-slate-700 ring-1 ring-[#CBD5E1]" rows={7} />
                   <p className="mt-2 text-xs text-slate-500">Download or print this roster for safe cutover distribution.</p>
                 </div>
-              )}
+              )}</>}
             </div>
           </section>
 
@@ -464,7 +475,7 @@ export default function AdminPage() {
               </div>
             </div>
             <IntroFieldControls compact />
-            <QuestionImportWizard onImport={() => undefined} />
+            <QuestionImportWizard onImport={(questions) => void run("QUESTIONS_IMPORTED",{questions},"admin")} />
           </section>
         </div>
       </div>

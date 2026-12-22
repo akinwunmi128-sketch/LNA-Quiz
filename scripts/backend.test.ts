@@ -404,3 +404,23 @@ it("restricts event setup and provisions separate staff logins", async () => {
     vi.unstubAllEnvs();
   }
 });
+
+it("maps the authenticated round into the original portal without leaking answers", async () => {
+  const { snapshot } = await import("../src/components/live/snapshot");
+  const { host, live, submit, competition_id } = await setup();
+  vi.stubGlobal("window", { location: { origin: "https://example.org" } });
+  try {
+    const read = async () => snapshot({ data: await live(), stage: false });
+    const current = await read();
+    expect(current.audienceUrl).toBe("https://example.org/audience?comp=" + competition_id);
+    expect(current.gameState?.acceptingSubmissions).toBe(true);
+    expect(current.activeQuestion?.answerType).toBe("text_input");
+    expect(current.activeQuestion?.correctAnswer).toBe("");
+    await submit();
+    expect((await read()).gameState?.acceptingSubmissions).toBe(false);
+    await host.mutation(game.control, { version: 2, command: "reveal" });
+    expect((await read()).activeQuestion?.correctAnswer).toBe("yes");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -13,7 +13,7 @@ import type { FunctionArgs } from "convex/server";
 type Props = { data: Data; run: Run };
 const example =
   "TYPE: MCQ\nQ: Which number is even?\nA: 3\nB: 4\nANS: B\nPOINTS: 1";
-function Builder({ run }: { run: Run }) {
+export function Builder({ run }: { run: Run }) {
   const create = useMutation(api.game.create);
   const [rows, set] = useState<ParsedQuestionDraft[]>([]),
     [text, edit] = useState("");
@@ -298,7 +298,7 @@ export function Host({ data, run }: Props) {
         </details>
       </section>
       <Builder run={run} />
-      {data.role === "admin" && <Admin data={data} run={run} />}
+
       <details>
         <summary>Participants and scores</summary>
         {tracker?.map((p) => (
@@ -449,7 +449,7 @@ export function Host({ data, run }: Props) {
     </>
   );
 }
-function Admin({ data, run }: Props) {
+export function Admin({ data, run }: Props) {
   const provision = useAction(api.accounts.provision),
     cutover = useMutation(api.accounts.cutover),
     configure = useMutation(api.events.configure),

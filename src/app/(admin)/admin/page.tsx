@@ -166,6 +166,19 @@ export default function AdminPage() {
     setScoreReason("");
   };
 
+  const renderSwitches = (rows: typeof CONTROL_ROWS) => (
+              <div className="mt-4 space-y-3">
+                {rows.map(([key, label]) => (
+                  <div key={key} className="flex min-h-[56px] items-center justify-between gap-4 rounded-2xl bg-[#F8FAF9] px-4 py-3 ring-1 ring-[#CBD5E1]">
+                    <span className="font-medium text-[#0D0F0E]">{label}</span>
+                    <button onClick={() => toggle(key)} aria-label={`Toggle ${label}`} aria-pressed={enabled(key)} className={cn("relative h-8 w-14 shrink-0 rounded-full transition", enabled(key) ? "bg-emerald-500" : "bg-slate-300")}>
+                      <span className={cn("absolute top-1 h-6 w-6 rounded-full bg-white shadow transition", enabled(key) ? "left-7" : "left-1")} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+  );
+
   const telemetry = [
     [live?"Competitors online":"Active connections", String(presence.activeCompetitorCount + presence.connectedAudienceCount)],
     ["Competitor answers", `${tracker?.answeredCount ?? 0} / ${tracker?.activeCompetitorCount ?? (live?participantCount:5)}`],
@@ -198,16 +211,7 @@ export default function AdminPage() {
             <div className="rounded-[28px] bg-white p-6 shadow-card">
               <h2 className="font-display text-xl font-extrabold text-[#0D0F0E]">Global kill-switches</h2>
               <p className="mt-1 text-sm text-slate-500">Disabled sub-sites show a locked pause screen without dropping session state.</p>
-              <div className="mt-4 space-y-3">
-                {(live ? [...CONTROL_ROWS, ...SITE_CONTROLS] : CONTROL_ROWS).map(([key, label]) => (
-                  <div key={key} className="flex min-h-[56px] items-center justify-between gap-4 rounded-2xl bg-[#F8FAF9] px-4 py-3 ring-1 ring-[#CBD5E1]">
-                    <span className="font-medium text-[#0D0F0E]">{label}</span>
-                    <button onClick={() => toggle(key)} aria-label={`Toggle ${label}`} aria-pressed={enabled(key)} className={cn("relative h-8 w-14 shrink-0 rounded-full transition", enabled(key) ? "bg-emerald-500" : "bg-slate-300")}>
-                      <span className={cn("absolute top-1 h-6 w-6 rounded-full bg-white shadow transition", enabled(key) ? "left-7" : "left-1")} />
-                    </button>
-                  </div>
-                ))}
-              </div>
+              {renderSwitches(CONTROL_ROWS)}
             </div>
 
             <div className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#E2E8F0]">
@@ -257,7 +261,7 @@ export default function AdminPage() {
                       </div>
                     ))}
                   </div>
-                  <Builder run={live.run} />
+
                 </>
               ) : <>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -383,8 +387,8 @@ export default function AdminPage() {
               )}
             </div>
 
-            {live && <ParticipantScores run={live.run} />}
             <ThemeSwitcher actorRole="admin" />
+
 
             <div className="rounded-[28px] bg-white p-6 shadow-card">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -443,10 +447,11 @@ export default function AdminPage() {
                 </div>
               )}</>}
             </div>
+            {live && <div className="rounded-[28px] bg-white p-6 shadow-card"><Builder run={live.run} /></div>}
+            {live && <ParticipantScores run={live.run} />}
           </section>
 
           <section className="space-y-6">
-            {live && <RoundControls data={live.data} run={live.run} />}
             <div className="rounded-[28px] bg-white p-6 shadow-card">
               <h2 className="font-display text-xl font-extrabold text-[#0D0F0E]">Live telemetry</h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -506,9 +511,16 @@ export default function AdminPage() {
               </div>
             </div>
             <IntroFieldControls compact />
+            <QuestionImportWizard onImport={(questions) => void run("QUESTIONS_IMPORTED",{questions},"admin")} />
+            {live && <RoundControls data={live.data} run={live.run} />}
             {live && <StageDisplay data={live.data} run={live.run} />}
             {live && <JoinLinks data={live.data} run={live.run} />}
-            <QuestionImportWizard onImport={(questions) => void run("QUESTIONS_IMPORTED",{questions},"admin")} />
+            {live && (
+              <div className="rounded-[28px] bg-white p-6 shadow-card">
+                <h2 className="font-display text-xl font-extrabold text-[#0D0F0E]">Site controls</h2>
+                {renderSwitches(SITE_CONTROLS)}
+              </div>
+            )}
             {live && <Activity />}
           </section>
         </div>

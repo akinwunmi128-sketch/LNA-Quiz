@@ -26,3 +26,9 @@ The preview can be checked without credentials. Open /admin, /quizmaster, /parti
 The development URL above contains synthetic data. Use a separately authorized Convex production deployment, production-only signing keys, the matching public URL and a fresh event. Keep private keys and account credentials out of Vercel public variables and source control. The frontend build does not need a Convex deploy key. Have the Convex administrator bootstrap the event and deliver credentials to operators privately. Never run rehearsal scripts against production.
 
 Before opening registration, verify the production operator login, venue connectivity, audience access, participant password phase and stage privacy. Use a separate event for final timed practice. Keep a record of the last working frontend and backend versions. If a live issue occurs, pause the round and preserve submitted answers. Coordinate compatible rollback versions with both owners before resuming.
+
+## Organizer setup
+
+Deploy the updated Convex functions before enabling the new page. In the matching Convex deployment settings, set EVENT_CREATION_KEY to a random secret of at least 32 characters (for example, use a password manager to generate 64 random hexadecimal characters). Share it privately only with authorized organizers. Never put it in a NEXT_PUBLIC variable. Remove it to disable web creation or rotate it to revoke the old key. Existing staff logins are unaffected.
+
+Open /create-event from the homepage or Admin sign-in. Enter the key, event name, admin email, quizmaster name and two distinct passwords. Save the Event ID and deliver each person's credentials privately. The two sign-in links include only the Event ID. Use separate browser profiles if already signed into another event. The internal bootstrap action remains available for admin-only setup.

@@ -9,7 +9,7 @@ import {
   mutation,
   type ActionCtx,
 } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { competition, controls, staff } from "./schema";
 import { access, check, log, norm, settings } from "./access";
 import type { Id } from "./_generated/dataModel";
@@ -84,8 +84,62 @@ export const bootstrap = internalAction({
     });
   },
 });
+export const createEvent = action({
+  args: {
+    organizerKey: v.string(),
+    title: v.string(),
+    email: v.string(),
+    password: v.string(),
+    quizmaster: v.string(),
+    quizPassword: v.string(),
+  },
+  returns: competition,
+  handler: async (ctx, a): Promise<Id<"competitions">> => {
+    const key = process.env.EVENT_CREATION_KEY;
+    if (!key || key.length < 32 || a.organizerKey !== key)
+      throw new ConvexError(
+        "Ask the organizer to check the event creation key.",
+      );
+    const title = a.title.trim(),
+      email = a.email.trim(),
+      name = a.quizmaster.trim();
+    if (
+      !title ||
+      title.length > 120 ||
+      !name ||
+      name.length > 100 ||
+      email.length > 100 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    )
+      throw new ConvexError(
+        "Check the event name, admin email and quizmaster name.",
+      );
+    if (
+      a.password === a.quizPassword ||
+      [a.password, a.quizPassword].some(
+        (p) => p.trim().length < 14 || p.length > 256,
+      )
+    )
+      throw new ConvexError(
+        "Use different passwords with at least 14 characters each.",
+      );
+    return ctx.runMutation(internal.accounts.initialize, {
+      title,
+      email,
+      credential: await account(ctx, a.password),
+      quizmaster: { name, credential: await account(ctx, a.quizPassword) },
+    });
+  },
+});
 export const initialize = internalMutation({
-  args: { title: v.string(), email: v.string(), credential: v.object(cred) },
+  args: {
+    title: v.string(),
+    email: v.string(),
+    credential: v.object(cred),
+    quizmaster: v.optional(
+      v.object({ name: v.string(), credential: v.object(cred) }),
+    ),
+  },
   handler: async (ctx, a) => {
     const competition_id = await ctx.db.insert("competitions", {
       title: a.title,
@@ -101,6 +155,22 @@ export const initialize = internalMutation({
       elapsed: 0,
     });
     await ctx.db.insert("bindings", { owner, ...a.credential, day: false });
+    if (a.quizmaster) {
+      const owner = await ctx.db.insert("users_profile", {
+        competition_id,
+        role: "quizmaster",
+        login: norm(a.quizmaster.name),
+        full_name: a.quizmaster.name,
+        disabled: false,
+        score: 0,
+        elapsed: 0,
+      });
+      await ctx.db.insert("bindings", {
+        owner,
+        ...a.quizmaster.credential,
+        day: false,
+      });
+    }
     await ctx.db.insert("system_controls", {
       competition_id,
       ...(Object.fromEntries(

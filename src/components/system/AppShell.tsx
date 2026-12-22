@@ -10,7 +10,7 @@ import { Suspense } from "react";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   if (isConvexConfigured())
-    return path === "/" ? (
+    return path === "/" || path === "/create-event" ? (
       <>{children}</>
     ) : (
       <Suspense fallback={<p>Connecting…</p>}>

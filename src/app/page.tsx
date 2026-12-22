@@ -22,6 +22,7 @@ export default function Home() {
               >
                 Join as Audience
               </Link>
+              <Link href="/create-event" className="font-bold text-[#0A08AB] underline">Create an event</Link>
               <p className="text-sm text-slate-500">Use the session code on screen if you were given one.</p>
             </div>
           </section>

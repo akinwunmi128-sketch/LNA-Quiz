@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useAction, useConvexConnectionState } from "convex/react";
 import { ConvexError } from "convex/values";
@@ -11,12 +12,12 @@ export default function CreateEvent() {
   return (
     <main className="portal">
       <div className="mx-auto max-w-xl">
-        <a
+        <Link
           href="/"
           className="text-xs font-bold uppercase tracking-widest text-indigo-800"
         >
           AFC · LNA Quiz
-        </a>
+        </Link>
         {isConvexConfigured() ? (
           <ConvexClientProvider scope="setup">
             <Setup />

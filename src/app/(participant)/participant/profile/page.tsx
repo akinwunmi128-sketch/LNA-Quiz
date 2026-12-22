@@ -1,7 +1,9 @@
 'use client';
 import {useEvent} from '@/components/live/context';
 import {snake} from '@/components/live/snapshot';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ConnectionBadge } from '@/components/system/ConnectionBadge';
 import { DigitalClock } from '@/components/clock/DigitalClock';
 import { KillSwitchGuard } from '@/components/system/KillSwitchGuard';
@@ -14,6 +16,19 @@ export default function ParticipantProfilePage() {
   const controls = useGameStore((s) => s.systemControls);
   const [photoName, setPhotoName] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const router = useRouter();
+  const reducedMotion = useReducedMotion();
+  const [saving, setSaving] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState('');
+  const destination = live ? '/participant?comp=' + live.data.competition._id : '/participant';
+
+  useEffect(() => {
+    if (!saved) return;
+    const timer = window.setTimeout(() => router.replace(destination), 3000);
+    return () => window.clearTimeout(timer);
+  }, [saved, destination, router]);
+
   const empty={
     fullName: '', dateOfBirth: '', email: '', phoneNumber: '', branchChurch: '', christianExperiences: '', school: '',
     occupationSkills: '', futureAmbition: '', spiritualAmbition: '', factAboutMe: '', lifePhilosophy: '',
@@ -25,9 +40,34 @@ export default function ParticipantProfilePage() {
 
   const onPhoto = async (file?: File | null) => {
     if (!file) return;
-    const compressed = await compressImageToWebP(file, 500 * 1024);
-    setPhoto(compressed);
-    setPhotoName(`${compressed.name} (${Math.round(compressed.size / 1024)} KB)`);
+    setProcessing(true);
+    setError('');
+    setPhoto(undefined);
+    setPhotoName(null);
+    try {
+      const compressed = await compressImageToWebP(file, 500 * 1024);
+      setPhoto(compressed);
+      setPhotoName(`${compressed.name} (${Math.round(compressed.size / 1024)} KB)`);
+    } catch {
+      setError('Could not prepare your photo. Choose another image or save without a photo.');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (saving || processing || !controls?.participantProfileEditEnabled) return;
+    setSaving(true);
+    setError('');
+    try {
+      if (live) await live.save(form, photo);
+      setSaved(true);
+    } catch {
+      setError('Could not save your profile. Your entries are still here. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm(p => ({ ...p, [k]: e.target.value }));
 
@@ -43,7 +83,28 @@ export default function ParticipantProfilePage() {
           <div className="flex flex-wrap items-center gap-3"><ConnectionBadge /><DigitalClock /></div>
         </div>
 
-        <form className="mt-8 space-y-5 rounded-3xl bg-white p-5 shadow-card ring-1 ring-[#E2E8F0] sm:p-6 md:p-8" onSubmit={(e) => { e.preventDefault(); if(live){void live.save(form,photo);return;} setSaved(true); setTimeout(()=>setSaved(false), 2000); }}>
+        {saved ? (
+          <div className="fixed inset-0 z-[150] grid place-items-center bg-slate-950/35 p-5 backdrop-blur-sm">
+            <motion.section
+              role="status"
+              initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="w-full max-w-md rounded-3xl bg-white p-8 text-center text-slate-950 shadow-xl"
+            >
+              <svg aria-hidden="true" viewBox="0 0 64 64" className="mx-auto mb-5 size-16">
+                <circle cx="32" cy="32" r="32" fill="#d1fae5" />
+                <motion.path d="M17 33l10 10 20-22" stroke="#047857" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none"
+                  initial={reducedMotion ? false : { pathLength: 0 }}
+                  animate={{ pathLength: 1 }} transition={{ duration: 0.45, delay: 0.12 }} />
+              </svg>
+              <h2 className="break-words font-display text-2xl font-extrabold">Thank you{form.fullName.trim() ? ', ' + form.fullName.trim() : ''}!</h2>
+              <p className="mt-3 text-slate-600">{live ? 'Your profile has been saved.' : 'Demo submission complete.'} Taking you back to the quiz…</p>
+              <button type="button" autoFocus onClick={() => router.replace(destination)} className="mt-6 rounded-xl bg-[#0A08AB] px-6 py-3 font-bold text-white">Return to quiz now</button>
+            </motion.section>
+          </div>
+        ) : (
+        <form className="mt-8 rounded-3xl bg-white p-5 shadow-card ring-1 ring-[#E2E8F0] sm:p-6 md:p-8" onSubmit={submit}>
+          <fieldset disabled={saving} className="min-w-0 space-y-5">
           <p className="text-sm text-slate-600">Complete your extended profile. PII (email/phone/DOB) is hidden from public/stage views by default.</p>
           <div className="grid gap-4 md:grid-cols-2">
             {([['fullName','Full Name'],['dateOfBirth','Date of Birth'],['email','Email'],['phoneNumber','Phone Number'],['branchChurch','Branch Church'],['school','School'],['occupationSkills','Occupation / Skills']] as const).map(([k,label]) => (
@@ -54,15 +115,17 @@ export default function ParticipantProfilePage() {
             <label key={k} className="block"><span className="text-sm font-medium text-slate-700">{label}</span><textarea value={form[k]} onChange={set(k)} className="mt-2 w-full rounded-xl bg-white px-4 py-3 text-base text-[#0D0F0E] ring-1 ring-[#CBD5E1] outline-none focus:ring-2 focus:ring-[#0A08AB]/30" rows={3} /></label>
           ))}
           <div className="rounded-2xl bg-[#F8FAFC] p-4 ring-1 ring-[#CBD5E1]">
-            <label className="block"><span className="text-sm font-medium text-slate-700">Profile image (compressed to WebP &lt; 500KB)</span><input type="file" accept="image/*" onChange={(e)=>onPhoto(e.target.files?.[0])} className="mt-2 block w-full text-base text-slate-600" /></label>
+            <label className="block"><span className="text-sm font-medium text-slate-700">Profile image (compressed to WebP &lt; 500KB)</span><input type="file" disabled={processing} accept="image/*" onChange={(e)=>onPhoto(e.target.files?.[0])} className="mt-2 block w-full text-base text-slate-600" /></label>
             {photoName && <p className="mt-2 text-xs font-medium text-emerald-700">Ready: {photoName}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button disabled={!controls?.participantProfileEditEnabled} className="min-h-[52px] rounded-xl bg-amber-400 px-5 py-3 font-semibold text-slate-950 transition-transform active:scale-[0.98] disabled:opacity-40">Save profile</button>
-            {saved && <span className="text-sm font-medium text-emerald-700">Saved (demo state).</span>}
+            <button disabled={processing || !controls?.participantProfileEditEnabled} className="min-h-[52px] rounded-xl bg-amber-400 px-5 py-3 font-semibold text-slate-950 transition-transform active:scale-[0.98] disabled:opacity-40">{processing ? 'Preparing photo…' : saving ? 'Saving…' : 'Save profile'}</button>
+            {error && <span role="alert" className="text-sm font-medium text-rose-700">{error}</span>}
             {!controls?.participantProfileEditEnabled && <span className="text-sm font-medium text-rose-600">Profile edits disabled by Admin.</span>}
           </div>
+          </fieldset>
         </form>
+        )}
       </div>
     </main>
     </KillSwitchGuard>

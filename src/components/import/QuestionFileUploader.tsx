@@ -1,4 +1,6 @@
 ﻿'use client';
+import {useEvent} from '@/components/live/context';
+import {parseQuestionFile,type ParsedQuestionDraft} from '@/lib/import/parseQuestions';
 import { useMemo, useState } from 'react';
 import { useLiveAction } from '@/hooks/useLiveAction';
 import { useGameStore } from '@/stores/useGameStore';
@@ -26,6 +28,8 @@ const TYPE_LABEL: Record<string, string> = {
 
 export function QuestionFileUploader() {
   const run = useLiveAction();
+  const live = useEvent();
+  const [drafts,setDrafts] = useState<ParsedQuestionDraft[]>([]);
   const activeSession = useGameStore((s) => s.activeSession);
   const [fileName, setFileName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,6 +48,18 @@ export function QuestionFileUploader() {
     if (!file) return;
     setBusy(true); setError(null); setErrors([]); setImported(null); setFileName(file.name);
     try {
+      if(live){
+        setQuestions([]);
+        const rows=await parseQuestionFile(file);
+        setDrafts(rows);
+        if(!rows.length || rows.some(r=>!r.isValid || !r.type || !r.answerType)){
+          setErrors(rows.flatMap(r=>r.errors));
+          setError("Check the file and question format before importing.");
+          return;
+        }
+        setQuestions(rows.map(r=>({...r,questionType:r.type!,answerType:r.answerType!,points:r.points??undefined})));
+        return;
+      }
       const fd = new FormData();
       fd.append('file', file);
       const res = await fetch('/api/parse-questions', { method: 'POST', body: fd });
@@ -68,6 +84,10 @@ export function QuestionFileUploader() {
     if (!questions.length) return;
     setBusy(true); setError(null);
     try {
+      if(live){
+        await run('QUESTIONS_IMPORTED',{questions:drafts},'quizmaster');
+        return;
+      }
       await run('QUESTIONS_IMPORTED', {
         sessionId: activeSession?.id ?? null,
         replace: true,
@@ -88,7 +108,7 @@ export function QuestionFileUploader() {
           <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Question bank</p>
           <h2 className="mt-2 font-display text-xl font-extrabold text-[#0D0F0E]">Upload questions file</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Upload <span className="font-mono text-[#0D0F0E]">.md</span>, <span className="font-mono text-[#0D0F0E]">.txt</span>, <span className="font-mono text-[#0D0F0E]">.docx</span>, or <span className="font-mono text-[#0D0F0E]">.pdf</span>. Types are auto-detected (MCQ, True/False, typed, buzzer).
+            {live?"Upload a .txt, .md or text-based .pdf file.":<>Upload <span className="font-mono text-[#0D0F0E]">.md</span>, <span className="font-mono text-[#0D0F0E]">.txt</span>, <span className="font-mono text-[#0D0F0E]">.docx</span>, or <span className="font-mono text-[#0D0F0E]">.pdf</span>. Types are auto-detected (MCQ, True/False, typed, buzzer).</>}
           </p>
         </div>
         <label className={cn("inline-flex min-h-[48px] cursor-pointer items-center rounded-2xl px-5 text-sm font-extrabold text-white ring-1 transition", busy ? "bg-slate-400 ring-slate-400" : "bg-[#0A08AB] ring-[#0A08AB] hover:bg-[#070580]")}>
@@ -105,10 +125,10 @@ export function QuestionFileUploader() {
 
       <div className="mt-4 rounded-2xl bg-[#F8FAFC] px-4 py-3 ring-1 ring-[#CBD5E1]">
         <p className="text-sm text-slate-600">
-          <span className="font-semibold text-[#0D0F0E]">Target:</span> {activeSession?.title ?? 'Active session'}
+          <span className="font-semibold text-[#0D0F0E]">Target:</span> {live?'New round':activeSession?.title ?? 'Active session'}
           {fileName ? <span className="text-slate-400"> · {fileName}</span> : null}
         </p>
-        <p className="mt-1 text-xs text-slate-500">Format: numbered questions with <span className="font-mono">Answer:</span>. MCQ uses <span className="font-mono">A) B) C) D)</span>. Typed answers can include alternates with <span className="font-mono">|</span>. Optional <span className="font-mono">[TYPE: buzzer]</span>.</p>
+        {live?<p className="mt-1 text-xs text-slate-500">Use TYPE, Q, options and ANS on separate lines. Leave a blank line between questions.</p>:<p className="mt-1 text-xs text-slate-500">Format: numbered questions with <span className="font-mono">Answer:</span>. MCQ uses <span className="font-mono">A) B) C) D)</span>. Typed answers can include alternates with <span className="font-mono">|</span>. Optional <span className="font-mono">[TYPE: buzzer]</span>.</p>}
       </div>
 
       {error && <p className="mt-3 rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700 ring-1 ring-rose-200">{error}</p>}
@@ -134,7 +154,7 @@ export function QuestionFileUploader() {
               disabled={busy || questions.length === 0}
               className="min-h-[46px] rounded-2xl bg-[#0D0F0E] px-5 text-sm font-extrabold text-white hover:bg-black disabled:opacity-40"
             >
-              Import into active session
+              {live?'Import as new round':'Import into active session'}
             </button>
           </div>
 

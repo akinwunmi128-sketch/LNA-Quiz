@@ -3,6 +3,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
+import {useEvent} from "@/components/live/context";
 import { useRealtimeGame } from "@/hooks/useRealtimeGame";
 import { KillSwitchGuard } from "@/components/system/KillSwitchGuard";
 import { DigitalClock } from "@/components/clock/DigitalClock";
@@ -18,6 +19,7 @@ export default function StagePage() {
 }
 
 function StageInner({ competitionId }: { competitionId: string }) {
+  const live=useEvent();
   useRealtimeGame(competitionId);
   const gameState = useGameStore((s) => s.gameState);
   const activeQuestion = useGameStore((s) => s.activeQuestion);
@@ -31,7 +33,7 @@ function StageInner({ competitionId }: { competitionId: string }) {
   const scoreAdjustments = useGameStore((s) => s.scoreAdjustments);
 
   const sessionConfig = activeSession ? sessionConfigs[activeSession.id] : undefined;
-  const sessionCode = sessionConfig?.code ?? '------';
+  const sessionCode = live?.data.competition._id ?? sessionConfig?.code ?? '------';
   const activeRound = sessionConfig?.rounds.find((r) => r.id === sessionConfig.activeRoundId);
   const latestAdjustment = scoreAdjustments[0];
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -92,7 +94,7 @@ function StageInner({ competitionId }: { competitionId: string }) {
           </div>
           <div className="inline-flex items-center gap-4 rounded-2xl bg-[#0A08AB] px-6 py-2.5 shadow-[0_10px_32px_rgba(10,8,171,0.45)] ring-2 ring-[#3B82F6]/80">
             <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-white/85">Session code</span>
-            <span className="font-mono text-3xl font-extrabold tracking-[0.26em] text-white md:text-4xl">{sessionCode}</span>
+            <span className="break-all font-mono text-3xl font-extrabold tracking-[0.26em] text-white md:text-4xl">{sessionCode}</span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <ThemeBadge />
@@ -115,9 +117,9 @@ function StageInner({ competitionId }: { competitionId: string }) {
                 <p className="mt-6 font-mono text-xl text-[#93C5FD]">{audienceUrl}</p>
                 <p className="mt-3 inline-flex items-center gap-3 rounded-full bg-[#0A08AB] px-5 py-2 ring-1 ring-[#3B82F6]">
                   <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/80">Session code</span>
-                  <span className="font-mono text-2xl font-extrabold tracking-[0.24em] text-white">{sessionCode}</span>
+                  <span className="break-all font-mono text-2xl font-extrabold tracking-[0.24em] text-white">{sessionCode}</span>
                 </p>
-                <p className="mt-3 inline-flex rounded-full bg-[#2563EB]/20 px-4 py-2 text-sm font-semibold text-[#BFDBFE] ring-1 ring-[#3B82F6]/35">{audienceCount} connected audience</p>
+                <p className="mt-3 inline-flex rounded-full bg-[#2563EB]/20 px-4 py-2 text-sm font-semibold text-[#BFDBFE] ring-1 ring-[#3B82F6]/35">{live?"—":audienceCount} connected audience</p>
               </motion.div>
             )}
 

@@ -1,4 +1,5 @@
 'use client';
+import {useEvent} from '@/components/live/context';
 import { useParams } from "next/navigation";
 import Link from 'next/link';
 import { useGameStore } from '@/stores/useGameStore';
@@ -14,11 +15,12 @@ export default function CompetitionDetailPage() {
   const params = useParams<{ id: string }>();
   const sessions = useGameStore((s) => s.demoSessions);
   const base = `/admin/competitions/${params.id}`;
+  const live=useEvent();
   return (
     <main className="min-h-screen px-4 py-7 md:px-8">
       <div className="mx-auto max-w-6xl">
         <p className="muted-label text-rose-300">Admin · Competition</p>
-        <h1 className="mt-2 font-display text-3xl md:text-4xl font-extrabold text-white">{DEMO_COMPETITION_NAME}</h1>
+        <h1 className="mt-2 font-display text-3xl md:text-4xl font-extrabold text-white">{live?.data.competition.title??DEMO_COMPETITION_NAME}</h1>
         <p className="mt-2 font-mono text-xs text-slate-500">{params.id}</p>
         <div className="mt-7 grid gap-4 md:grid-cols-3">
           {LINKS.map((l) => (

@@ -1,4 +1,5 @@
 "use client";
+import {useEvent} from "@/components/live/context";
 import { motion } from "framer-motion";
 import { ConnectionBadge } from "@/components/system/ConnectionBadge";
 import { DigitalClock } from "@/components/clock/DigitalClock";
@@ -28,6 +29,9 @@ export default function QuizmasterPage() {
   const rapidFire = useGameStore((s) => s.rapidFire);
   const scoreAdjustments = useGameStore((s) => s.scoreAdjustments);
   const run = useLiveAction();
+  const live=useEvent();
+  const eventId=live?.data.competition._id??DEMO_COMPETITION_ID;
+  const eventName=live?.data.competition.title??DEMO_COMPETITION_NAME;
   const [scoreTarget, setScoreTarget] = useState("");
   const [scoreDelta, setScoreDelta] = useState("10");
   const [scoreReason, setScoreReason] = useState("");
@@ -71,12 +75,12 @@ export default function QuizmasterPage() {
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.24em] text-slate-500">Quizmaster Dashboard</p>
               <h1 className="mt-2 font-display text-3xl font-extrabold text-[#0D0F0E] md:text-4xl">Live Control</h1>
-              <p className="mt-1 text-sm text-slate-500">{DEMO_COMPETITION_NAME}</p>
+              <p className="mt-1 text-sm text-slate-500">{eventName}</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <ThemeBadge />
-              <ShowQrButton competitionId={DEMO_COMPETITION_ID} competitionName={DEMO_COMPETITION_NAME} />
-              <a href="/stage/afc-lna-conference-day-1" target="_blank" rel="noreferrer noopener" className="inline-flex min-h-[44px] items-center rounded-2xl bg-[#0D0F0E] px-4 py-2 text-sm font-bold text-white ring-1 ring-[#0D0F0E] hover:bg-black">
+              <ShowQrButton competitionId={eventId} competitionName={eventName} />
+              <a href={"/stage/"+eventId+(live?"?operator=quizmaster":"")} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-[44px] items-center rounded-2xl bg-[#0D0F0E] px-4 py-2 text-sm font-bold text-white ring-1 ring-[#0D0F0E] hover:bg-black">
                 Open Stage Projector
               </a>
               <ConnectionBadge />
@@ -137,7 +141,7 @@ export default function QuizmasterPage() {
                 <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Session queue</p>
                 <div className="mt-4 grid gap-3 md:grid-cols-3">
                   {sessions.map((s) => (
-                    <button key={s.id} onClick={() => void run("SET_PHASE", { phase: "session_ready" }, "quizmaster")} className={cn("min-h-[72px] rounded-2xl px-4 py-3 text-left ring-1 transition", s.id === activeSession?.id ? "bg-[#0A08AB] text-white ring-transparent shadow-lime" : "bg-[#F4F6F9] text-[#0D0F0E] ring-[#E2E8F0] hover:bg-[#E2E8F0]/60")}>
+                    <button key={s.id} onClick={() => void run("SET_PHASE", { phase: "session_ready",sessionId:s.id }, "quizmaster")} className={cn("min-h-[72px] rounded-2xl px-4 py-3 text-left ring-1 transition", s.id === activeSession?.id ? "bg-[#0A08AB] text-white ring-transparent shadow-lime" : "bg-[#F4F6F9] text-[#0D0F0E] ring-[#E2E8F0] hover:bg-[#E2E8F0]/60")}>
                       <p className="text-sm font-bold">{s.title}</p>
                       <p className={cn("mt-1 text-[11px]", s.id === activeSession?.id ? "text-white/80" : "text-slate-500")}>{s.countdownDurationSec}s · {s.questionType.replace("_", " ")}</p>
                     </button>
@@ -184,7 +188,7 @@ export default function QuizmasterPage() {
                         <span className="font-bold text-[#0D0F0E] tabular-nums">{claimedNumbers.length}</span> / 30 claimed · <span className="tabular-nums">{30 - claimedNumbers.length}</span> available
                       </p>
                     </div>
-                    <button onClick={() => void run("NUMBER_CLAIM_CLEARED", {}, "quizmaster")} className="min-h-[38px] rounded-xl bg-white px-3.5 text-xs font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1] transition-colors hover:bg-[#F1F5F9]">Clear grid</button>
+                    <button disabled={!!live} onClick={() => void run("NUMBER_CLAIM_CLEARED", {}, "quizmaster")} className="min-h-[38px] rounded-xl bg-white px-3.5 text-xs font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1] transition-colors hover:bg-[#F1F5F9]">Clear grid</button>
                   </div>
                   <div className="mt-4 grid grid-cols-6 gap-2 sm:grid-cols-10">
                     {Array.from({ length: 30 }, (_, i) => i + 1).map((n) => {
@@ -193,7 +197,7 @@ export default function QuizmasterPage() {
                         <motion.button
                           key={n}
                           onClick={() => claimNumber(n)}
-                          disabled={claimed}
+                          disabled={!!live || claimed}
                           whileHover={!claimed ? { scale: 1.06, y: -1 } : undefined}
                           whileTap={!claimed ? { scale: 0.94 } : undefined}
                           aria-label={claimed ? `Number ${n} claimed` : `Claim number ${n}`}
@@ -244,7 +248,7 @@ export default function QuizmasterPage() {
                     </span>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <motion.button whileTap={{ scale: 0.97 }} onClick={() => void run("RAPID_FIRE_START", { durationSec: activeRound?.durationSec ?? 60 }, "quizmaster")} className="min-h-[46px] rounded-xl bg-[#0A08AB] px-5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#070580]">Start 60s timer</motion.button>
+                    <motion.button disabled={!!live} whileTap={{ scale: 0.97 }} onClick={() => void run("RAPID_FIRE_START", { durationSec: activeRound?.durationSec ?? 60 }, "quizmaster")} className="min-h-[46px] rounded-xl bg-[#0A08AB] px-5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-[#070580]">Start 60s timer</motion.button>
                     <motion.button whileTap={{ scale: 0.97 }} onClick={() => void run("RAPID_FIRE_STOP", {}, "quizmaster")} disabled={!rapidFire.running} className="min-h-[46px] rounded-xl bg-white px-4 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1] transition-colors hover:bg-[#F1F5F9] disabled:opacity-40">Stop</motion.button>
                     <div className="ml-auto flex flex-wrap gap-2">
                       {(["correct", "wrong", "skip"] as const).map((outcome) => (
@@ -340,7 +344,7 @@ export default function QuizmasterPage() {
                   <button onClick={() => void run("STAGE_ANIMATION", { animation: "intro" }, "quizmaster")} className="min-h-[52px] rounded-2xl bg-[#F1F5F9] px-3 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1]">Intro spotlight</button>
                   <button onClick={() => void run("STAGE_ANIMATION", { animation: "winner_reveal" }, "quizmaster")} className="min-h-[52px] rounded-2xl bg-[#F1F5F9] px-3 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1]">Top 3 podium</button>
                   <button onClick={() => void run("SET_PHASE", { phase: "podium" }, "quizmaster")} className="min-h-[52px] rounded-2xl bg-[#F1F5F9] px-3 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1]">Show leaderboard</button>
-                  <button onClick={() => void run("STAGE_ANIMATION", { animation: "confetti" }, "quizmaster")} className="min-h-[52px] rounded-2xl bg-[#F1F5F9] px-3 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1]">Confetti</button>
+                  <button disabled={!!live} onClick={() => void run("STAGE_ANIMATION", { animation: "confetti" }, "quizmaster")} className="min-h-[52px] rounded-2xl bg-[#F1F5F9] px-3 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1]">Confetti</button>
                 </div>
               </div>
 

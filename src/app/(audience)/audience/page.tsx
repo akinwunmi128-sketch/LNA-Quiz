@@ -1,4 +1,5 @@
 ﻿"use client";
+import {useAccess,useEvent,EventField} from "@/components/live/context";
 import { useEffect, useState } from "react";
 import { ConnectionBadge } from "@/components/system/ConnectionBadge";
 import { DigitalClock } from "@/components/clock/DigitalClock";
@@ -12,13 +13,19 @@ import { demoLogin, getDemoSession, isDemoMode, submitDemoAnswer } from "@/lib/d
 import { cn } from "@/lib/utils";
 
 export default function AudiencePage() {
+  const access=useAccess();
+  const live=useEvent();
+  const [eventId,setEventId]=useState(access?.eventId??"");
+  const [sending,setSending]=useState(false);
+  const [failure,setFailure]=useState("");
   const gameState = useGameStore((s) => s.gameState);
   const activeQuestion = useGameStore((s) => s.activeQuestion);
   const activeSession = useGameStore((s) => s.activeSession);
   const audienceCount = useGameStore((s) => s.demoAudienceCount);
   const controls = useGameStore((s) => s.systemControls);
   const [name, setName] = useState("");
-  const [joined, setJoined] = useState(false);
+  const [demoJoined, setJoined] = useState(false);
+  const joined=access?!!live:demoJoined;
   const [tab, setTab] = useState<"play" | "leaderboard">("play");
   const [answer, setAnswer] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -26,6 +33,7 @@ export default function AudiencePage() {
   const [prediction, setPrediction] = useState("");
 
   useEffect(() => {
+    if(!isDemoMode())return;
     const session = getDemoSession();
     if (session?.fullName) setName(session.fullName);
     if (session?.role === "audience") setJoined(true);
@@ -39,7 +47,7 @@ export default function AudiencePage() {
     : activeQuestion?.answerType === "boolean"
       ? [{ key: "A" as const, text: "True" }, { key: "B" as const, text: "False" }]
       : [{ key: "A" as const, text: "Option A" }, { key: "B" as const, text: "Option B" }, { key: "C" as const, text: "Option C" }, { key: "D" as const, text: "Option D" }];
-  const canPlay = joined && tab === "play" && !!activeQuestion && !!gameState?.acceptingSubmissions && !submitted;
+  const canPlay = !sending && (!access || access.online) && joined && tab === "play" && !!activeQuestion && !!gameState?.acceptingSubmissions && !submitted;
   const totalQ = activeSession?.totalQuestions ?? 5;
   const qNum = Math.max(1, (gameState?.activeQuestionIndex ?? 0) + 1);
   const { remainingMs, clock: timerClock } = useCountdown(gameState?.timerEndTimestamp, gameState?.isTimerRunning);
@@ -54,6 +62,7 @@ export default function AudiencePage() {
   if (qid !== lastQid) { setLastQid(qid); setSubmitted(false); setAnswer(""); setLockMs(null); }
 
   const join = () => {
+    if(access)return access.login(name,"",eventId);
     if (!name.trim()) return;
     if (isDemoMode()) demoLogin("audience", name.trim(), competitionId);
     setJoined(true);
@@ -62,27 +71,50 @@ export default function AudiencePage() {
   const submit = async (value: string) => {
     if (!value || !canPlay) return;
     const started = performance.now();
+    if(live){
+      setSending(true);
+      setFailure("");
+      try{
+        const choice=activeQuestion!.options.find(o=>o.key===value);
+        await live.submit(choice?.text??value);
+        if(useGameStore.getState().activeQuestion?.id===activeQuestion!.id){
+          setAnswer(value);
+          setSubmitted(true);
+          setLockMs(Math.max(1,Math.round(performance.now()-started)));
+        }
+      }catch{setFailure("Answer not confirmed. Check the timer and connection.")}
+      finally{setSending(false)}
+      return;
+    }
     setAnswer(value);
     setSubmitted(true);
     setLockMs(Math.max(1, Math.round(performance.now() - started)));
     try {
       if (isDemoMode()) {
         submitDemoAnswer({ questionId: activeQuestion!.id, answer: value, source: "audience_play_along", competitionId, fullName: name, localId: crypto.randomUUID(), responseTimeMs: 1500 });
-      } else {
-        await fetch("/api/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ localId: crypto.randomUUID(), competitionId, sessionId: gameState?.sessionId, questionId: activeQuestion!.id, answer: value, responseTimeMs: 1500, source: "audience_play_along" }) });
       }
-    } catch { /* optimistic */ }
+    } catch {setSubmitted(false)}
   };
+
+  const confirmed=live?.data.submitted;
+  useEffect(()=>{
+    setFailure("");
+    if(confirmed!=null){
+      setSubmitted(true);
+      setAnswer(activeQuestion?.options.find(o=>o.text===confirmed)?.key??confirmed);
+    }
+  },[confirmed,qid,activeQuestion]);
 
   return (
     <KillSwitchGuard site="audience">
       <main className="min-h-[100dvh] overflow-x-hidden px-3.5 py-4 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6 md:px-8 md:py-6">
         <div className="mx-auto max-w-6xl">
+          {failure&&<p role="alert">{failure}</p>}
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-extrabold uppercase tracking-[0.24em] text-slate-500">Audience Portal</p>
               <h1 className="mt-1.5 font-display text-2xl font-extrabold text-[#0D0F0E] sm:text-3xl md:text-4xl">Play Along &amp; Support</h1>
-              <p className="mt-1 text-sm text-slate-500"><span className="font-bold text-[#0D0F0E]">{audienceCount}</span> connected in this room</p>
+              <p className="mt-1 text-sm text-slate-500"><span className="font-bold text-[#0D0F0E]">{access?"—":audienceCount}</span> connected in this room</p>
             </div>
             <div className="flex flex-wrap items-center gap-2 sm:gap-3"><ThemeBadge /><ConnectionBadge /><DigitalClock /></div>
           </div>
@@ -92,6 +124,7 @@ export default function AudiencePage() {
               <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Join the room</p>
               <h2 className="mt-2 font-display text-2xl font-extrabold text-[#0D0F0E] sm:text-3xl">Audience entry</h2>
               <p className="mt-2 text-sm text-slate-500 sm:text-base">No password required. Enter your name to play along and support competitors.</p>
+              {access&&<EventField value={eventId} onChange={setEventId}/>}
               <label className="mt-5 block"><span className="text-sm font-semibold text-slate-600">Full name</span><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="mt-2 min-h-[52px] w-full rounded-2xl border border-[#E2E8F0] bg-[#F1F5F9] px-4 py-3 text-base text-[#0D0F0E] outline-none focus:border-[#0A08AB] focus:ring-4 focus:ring-[#0A08AB]/15" placeholder="Your name" /></label>
               <button onClick={join} disabled={!name.trim()} className="mt-4 min-h-[54px] w-full rounded-2xl bg-[#0A08AB] px-5 py-3.5 font-extrabold text-white shadow-lime ring-1 ring-[#0A08AB] transition-transform active:scale-[0.98] hover:bg-[#070580] disabled:opacity-40">Join audience</button>
             </section>
@@ -169,7 +202,7 @@ export default function AudiencePage() {
 
                     <div className="mt-6 flex flex-wrap items-center gap-3">
                       {submitted && <span className="rounded-full bg-[#0A08AB] px-3 py-1.5 text-xs font-bold text-white ring-1 ring-[#0A08AB]">Locked in {lockMs ?? 0}ms · audience only</span>}
-                      <MalpracticeDrawer enabled={!!controls?.malpracticeReportingEnabled} />
+                      {!live && <MalpracticeDrawer enabled={!!controls?.malpracticeReportingEnabled} />}
                     </div>
                   </section>
 
@@ -178,11 +211,11 @@ export default function AudiencePage() {
                       <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Overall winner prediction</p>
                       <p className="mt-2 text-sm text-slate-500">Locks when Session 1 goes LIVE or by Admin lock.</p>
                       <input value={prediction} onChange={(e) => setPrediction(e.target.value)} autoComplete="off" placeholder="Competitor name" className="mt-4 min-h-[52px] w-full rounded-2xl border border-[#E2E8F0] bg-[#F1F5F9] px-4 py-3 text-base text-[#0D0F0E] outline-none focus:border-[#0A08AB] focus:ring-4 focus:ring-[#0A08AB]/15" />
-                      <button className="mt-3 min-h-[52px] w-full rounded-2xl bg-[#F1F5F9] px-4 py-2.5 text-sm font-extrabold text-[#0D0F0E] ring-1 ring-[#CBD5E1] transition-transform active:scale-[0.98] hover:bg-[#E2E8F0]/60">Save prediction</button>
+                      <button onClick={()=>live?.predict(prediction)} className="mt-3 min-h-[52px] w-full rounded-2xl bg-[#F1F5F9] px-4 py-2.5 text-sm font-extrabold text-[#0D0F0E] ring-1 ring-[#CBD5E1] transition-transform active:scale-[0.98] hover:bg-[#E2E8F0]/60">Save prediction</button>
                     </div>
                     <div className="rounded-[28px] bg-[#0D0F0E] p-6 text-white ring-1 ring-[#2A2D2C]">
                       <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-slate-500">Room pulse</p>
-                      <p className="mt-3 font-display text-5xl font-extrabold tabular-nums">{audienceCount}</p>
+                      <p className="mt-3 font-display text-5xl font-extrabold tabular-nums">{access?"—":audienceCount}</p>
                       <p className="mt-1 text-sm text-slate-500">audience devices connected</p>
                     </div>
                   </aside>

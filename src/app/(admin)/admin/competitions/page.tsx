@@ -1,4 +1,5 @@
 'use client';
+import {useEvent} from '@/components/live/context';
 import Link from 'next/link';
 import { useGameStore } from '@/stores/useGameStore';
 import { DEMO_COMPETITION_ID, DEMO_COMPETITION_NAME } from '@/lib/demo/mode';
@@ -6,6 +7,7 @@ import { ThemeBadge } from '@/components/system/ThemeBadge';
 
 export default function CompetitionsPage() {
   const sessions = useGameStore((s) => s.demoSessions);
+  const live=useEvent();
   return (
     <main className="min-h-screen px-4 py-7 md:px-8">
       <div className="mx-auto max-w-6xl">
@@ -16,12 +18,12 @@ export default function CompetitionsPage() {
           </div>
           <ThemeBadge />
         </div>
-        <Link href={`/admin/competitions/${DEMO_COMPETITION_ID}`} className="mt-7 block rounded-3xl glass p-6 transition hover:bg-white/[0.08] md:p-8">
+        <Link href={`/admin/competitions/${live?.data.competition._id??DEMO_COMPETITION_ID}`} className="mt-7 block rounded-3xl glass p-6 transition hover:bg-white/[0.08] md:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="muted-label text-[var(--accent)]">Active competition</p>
-              <h2 className="mt-3 font-display text-2xl font-extrabold text-white md:text-3xl">{DEMO_COMPETITION_NAME}</h2>
-              <p className="mt-2 text-sm text-slate-300">{sessions.length} sessions · 5 competitors · live stage ready</p>
+              <h2 className="mt-3 font-display text-2xl font-extrabold text-white md:text-3xl">{live?.data.competition.title??DEMO_COMPETITION_NAME}</h2>
+              <p className="mt-2 text-sm text-slate-300">{sessions.length} sessions · live stage ready</p>
             </div>
             <span className="rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-300/30">LIVE</span>
           </div>

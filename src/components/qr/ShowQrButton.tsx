@@ -8,7 +8,7 @@ import { buildAudienceUrl } from "@/lib/qr/buildAudienceUrl";
 
 export function ShowQrButton({ competitionId, competitionName }: { competitionId: string; competitionName: string }) {
   const [open, setOpen] = useState(false);
-  const setShowQrOnStage = useGameStore((s) => s.setShowQrOnStage);
+
   const gameState = useGameStore((s) => s.gameState);
   const run = useLiveAction();
 
@@ -18,7 +18,7 @@ export function ShowQrButton({ competitionId, competitionName }: { competitionId
       await run("QR_TOGGLED", { showOnStage: show, audienceUrl: url }, "admin");
       return;
     }
-    setShowQrOnStage(show, url);
+
     await run("QR_MODAL_TOGGLED", { showOnStage: show, audienceUrl: url, stateVersion: (gameState?.stateVersion ?? 0) + 1 }, "admin");
   };
 

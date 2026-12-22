@@ -1,4 +1,5 @@
 ﻿import { create } from 'zustand';
+import { isConvexConfigured } from '@/lib/demo/mode';
 import { persist } from 'zustand/middleware';
 import type { GameState, SystemControls, Session, Question, SubmissionTracker, ParticipantProfile, LeaderboardEntry, ThemeName } from '@/types/domain';
 import type { GameEvent } from '@/types/events';
@@ -165,6 +166,7 @@ export const useGameStore = create<LiveState>()(persist((set, get) => ({
   addIssueReport: (report) => set((s) => ({ issueReports: [report, ...s.issueReports.filter((r) => r.id !== report.id)].slice(0, 20) })),
 }), {
     name: 'afc-lna-live',
+    ...(isConvexConfigured() ? {storage: {getItem: () => null, setItem: () => {}, removeItem: () => {}}} : {}),
     version: 2,
     partialize: (s) => ({
       competitionId: s.competitionId, gameState: s.gameState, systemControls: s.systemControls,

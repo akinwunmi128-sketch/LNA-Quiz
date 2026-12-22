@@ -10,11 +10,15 @@ import { Suspense } from "react";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   if (isConvexConfigured())
-    return path === "/" || path === "/create-event" ? (
+    return !/^\/(admin|quizmaster|participants?|audience|stage|login)(\/|$)/.test(
+      path,
+    ) ? (
       <>{children}</>
     ) : (
       <Suspense fallback={<p>Connecting…</p>}>
-        <LivePortal key={path} path={path} />
+        <LivePortal key={path} path={path}>
+          {children}
+        </LivePortal>
       </Suspense>
     );
   return <DemoShell>{children}</DemoShell>;

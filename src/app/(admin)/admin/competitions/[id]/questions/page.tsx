@@ -2,7 +2,7 @@
 import { useGameStore } from '@/stores/useGameStore';
 
 export default function QuestionsPage() {
-  const questions = useGameStore((s) => s.demoQuestions.length ? s.demoQuestions : []);
+  const questions = useGameStore((s) => s.demoQuestions);
   const activeQuestion = useGameStore((s) => s.activeQuestion);
   return (
     <main className="min-h-screen px-4 py-7 md:px-8">
@@ -10,7 +10,7 @@ export default function QuestionsPage() {
         <p className="muted-label text-rose-300">Admin · Questions</p>
         <h1 className="mt-2 font-display text-3xl md:text-4xl font-extrabold text-white">Question bank</h1>
         <div className="mt-7 space-y-4">
-          {questions.length === 0 && <p className="rounded-2xl glass p-6 text-sm text-slate-400">No demo questions available.</p>}
+          {questions.length === 0 && <p className="rounded-2xl glass p-6 text-sm text-slate-400">No active question.</p>}
           {questions.map((q, i) => (
             <div key={q.id} className="rounded-3xl glass p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">

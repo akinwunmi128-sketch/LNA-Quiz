@@ -4,7 +4,6 @@ import { api } from "../../../convex/_generated/api";
 import { useGameStore } from "@/stores/useGameStore";
 import { EventContext, type Live } from "./context";
 import { type Data, type Run, Board, Review, Audience } from "./LivePortal";
-import { Host } from "./Host";
 import { sendPhoto } from "./photo";
 import { snake, snapshot } from "./snapshot";
 import type { FunctionArgs } from "convex/server";
@@ -262,16 +261,10 @@ export function BoundPage({
       {children}
       {!stage && (
         <div className="portal pb-24">
-          {host && (
-            <details id="live-tools">
-              <summary>Live round controls and event tools</summary>
-              <Host data={data} run={run} />
-            </details>
-          )}
           {role === "audience" && <Audience data={data} run={run} />}
           {(host || role === "audience") && <Board audience />}
           {round && ["ended", "revealed"].includes(g.phase) && (
-            <Review id={round._id} />
+            <Review id={round._id} staff={host} />
           )}
         </div>
       )}

@@ -1,6 +1,6 @@
 "use client";
 import {useEvent} from "@/components/live/context";
-import {Admin,Builder} from "@/components/live/Host";
+import { Admin, Builder, Activity, JoinLinks, ParticipantScores, RoundControls, StageDisplay } from "@/components/live/Host";
 import { useState } from "react";
 function Icon({ d, className }: { d: string; className?: string }) {
   return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d={d} /></svg>;
@@ -37,6 +37,17 @@ const CONTROL_ROWS: Array<[keyof SystemControls, string]> = [
   ["audienceSiteEnabled", "Audience site"],
   ["stageSiteEnabled", "Stage projector"],
   ["globalClockEnabled", "Global digital clock (MM:SS)"],
+];
+
+const SITE_CONTROLS: typeof CONTROL_ROWS = [
+  ["audienceVotingEnabled", "Audience voting"],
+  ["audiencePlayAlongEnabled", "Audience play-along"],
+  ["audiencePredictionEnabled", "Audience predictions"],
+  ["audiencePredictionLocked", "Lock predictions"],
+  ["malpracticeReportingEnabled", "Issue reporting"],
+  ["qrJoinEnabled", "QR join"],
+  ["participantSubmissionsEnabled", "Participant submissions"],
+  ["participantProfileEditEnabled", "Participant profile editing"],
 ];
 
 export default function AdminPage() {
@@ -188,7 +199,7 @@ export default function AdminPage() {
               <h2 className="font-display text-xl font-extrabold text-[#0D0F0E]">Global kill-switches</h2>
               <p className="mt-1 text-sm text-slate-500">Disabled sub-sites show a locked pause screen without dropping session state.</p>
               <div className="mt-4 space-y-3">
-                {CONTROL_ROWS.map(([key, label]) => (
+                {(live ? [...CONTROL_ROWS, ...SITE_CONTROLS] : CONTROL_ROWS).map(([key, label]) => (
                   <div key={key} className="flex min-h-[56px] items-center justify-between gap-4 rounded-2xl bg-[#F8FAF9] px-4 py-3 ring-1 ring-[#CBD5E1]">
                     <span className="font-medium text-[#0D0F0E]">{label}</span>
                     <button onClick={() => toggle(key)} aria-label={`Toggle ${label}`} aria-pressed={enabled(key)} className={cn("relative h-8 w-14 shrink-0 rounded-full transition", enabled(key) ? "bg-emerald-500" : "bg-slate-300")}>
@@ -229,7 +240,25 @@ export default function AdminPage() {
               </div>
 
               {live ? (
-                <div className="portal"><Builder run={live.run}/></div>
+                <>
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-5">
+                    <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#0A08AB]">Round builder · {sessions.length} rounds</p>
+                    <span className="text-xs font-medium text-slate-500">Active: {activeSession?.title ?? "none"}</span>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {sessions.map((s, index) => (
+                      <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-[#F4F6F9] p-2.5 ring-1 ring-[#E2E8F0]">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0D0F0E] text-sm font-extrabold text-white">{index + 1}</span>
+                        <span className="min-w-0 flex-1 break-words font-semibold">{s.title}</span>
+                        <span className="text-xs">{s.allowSelfAdvance ? "Self-paced" : "Host-paced"} · {s.countdownDurationSec ? s.countdownDurationSec+"s" : "Untimed"}</span>
+                        <button onClick={() => activateRound(s.id)} disabled={s.status === "ended" || (!!activeSession && activeSession.status !== "ended")} className="min-h-[40px] rounded-xl bg-[#0A08AB] px-3 text-xs font-bold text-white disabled:opacity-60">
+                          {s.status === "ended" ? "Ended" : s.id === activeSession?.id ? "Active" : "Set active"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <Builder run={live.run} />
+                </>
               ) : <>
               <div className="mt-3 flex flex-wrap gap-2">
                 <input
@@ -354,6 +383,7 @@ export default function AdminPage() {
               )}
             </div>
 
+            {live && <ParticipantScores run={live.run} />}
             <ThemeSwitcher actorRole="admin" />
 
             <div className="rounded-[28px] bg-white p-6 shadow-card">
@@ -394,7 +424,7 @@ export default function AdminPage() {
               <h2 className="font-display text-xl font-extrabold text-[#0D0F0E]">Credentials (two-phase)</h2>
               <p className="mt-1 text-sm text-slate-500">Phase 1: Branch Pastor&apos;s Name (rehearsal). Phase 2: Admin-generated quiz-day passwords.</p>
               {live ? (
-                <div className="portal"><Admin data={live.data} run={live.run}/></div>
+                <Admin data={live.data} run={live.run} />
               ) : <>
               <p className="mt-3 rounded-xl bg-[#F8FAF9] px-3 py-2 text-xs text-slate-600 ring-1 ring-[#CBD5E1]">Click <span className="font-semibold text-[#0D0F0E]">Generate</span> to create fresh quiz-day login passwords for each competitor, then <span className="font-semibold text-[#0D0F0E]">Copy</span> or <span className="font-semibold text-[#0D0F0E]">Download</span> to share.</p>
               <div className="mt-4 flex flex-wrap gap-3">
@@ -416,6 +446,7 @@ export default function AdminPage() {
           </section>
 
           <section className="space-y-6">
+            {live && <RoundControls data={live.data} run={live.run} />}
             <div className="rounded-[28px] bg-white p-6 shadow-card">
               <h2 className="font-display text-xl font-extrabold text-[#0D0F0E]">Live telemetry</h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -475,7 +506,10 @@ export default function AdminPage() {
               </div>
             </div>
             <IntroFieldControls compact />
+            {live && <StageDisplay data={live.data} run={live.run} />}
+            {live && <JoinLinks data={live.data} run={live.run} />}
             <QuestionImportWizard onImport={(questions) => void run("QUESTIONS_IMPORTED",{questions},"admin")} />
+            {live && <Activity />}
           </section>
         </div>
       </div>

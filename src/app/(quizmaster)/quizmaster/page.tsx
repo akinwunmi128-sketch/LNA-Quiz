@@ -1,4 +1,5 @@
 "use client";
+import { Builder, JoinLinks, ParticipantScores, RoundControls, StageDisplay } from "@/components/live/Host";
 import {useEvent} from "@/components/live/context";
 import { motion } from "framer-motion";
 import { ConnectionBadge } from "@/components/system/ConnectionBadge";
@@ -135,7 +136,9 @@ export default function QuizmasterPage() {
                 </div>
               </div>
 
+              {live && <RoundControls data={live.data} run={live.run} />}
               <QuestionFileUploader />
+              {live && <div className="rounded-[28px] bg-white p-6 shadow-card"><Builder run={live.run} /></div>}
 
               <div className="rounded-[28px] bg-white p-6 shadow-card">
                 <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Session queue</p>
@@ -314,6 +317,7 @@ export default function QuizmasterPage() {
                 )}
               </div>
 
+              {live && <ParticipantScores run={live.run} />}
               <ThemeSwitcher actorRole="quizmaster" />
             </section>
 
@@ -374,6 +378,8 @@ export default function QuizmasterPage() {
               </div>
             </div>
             <IntroFieldControls compact />
+            {live && <StageDisplay data={live.data} run={live.run} />}
+            {live && <JoinLinks data={live.data} run={live.run} />}
             </aside>
           </div>
         </div>

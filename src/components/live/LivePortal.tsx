@@ -193,6 +193,16 @@ function PortalSession({ role, comp }: { role: string; comp?: string }) {
               {busy ? "Connecting…" : role === "audience" ? "Join" : "Sign in"}
             </button>
           </form>
+          {role === "admin" && (
+            <p>
+              <a
+                className="font-bold text-indigo-800 underline"
+                href="/create-event"
+              >
+                Create an event
+              </a>
+            </p>
+          )}
         </section>
       ) : (
         <Guard>

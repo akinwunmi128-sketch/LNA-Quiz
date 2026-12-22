@@ -360,3 +360,47 @@ it("plays both imported rehearsal rounds for six competitors with a separate vie
     }
   }
 });
+
+it("restricts event setup and provisions separate staff logins", async () => {
+  const t = convexTest(schema, modules);
+  const args = {
+    organizerKey: crypto.randomUUID(),
+    title: "Practice",
+    email: "admin@example.org",
+    password: crypto.randomUUID(),
+    quizmaster: "Quiz Host",
+    quizPassword: crypto.randomUUID(),
+  };
+  const create = (changes = {}) =>
+    t.action(api.accounts.createEvent, { ...args, ...changes });
+  try {
+    vi.stubEnv("EVENT_CREATION_KEY", "");
+    await expect(create()).rejects.toThrow(/creation key/);
+    vi.stubEnv("EVENT_CREATION_KEY", args.organizerKey);
+    await expect(create({ organizerKey: "wrong" })).rejects.toThrow(
+      /creation key/,
+    );
+    await expect(create({ password: args.quizPassword })).rejects.toThrow(
+      /different passwords/,
+    );
+    expect(
+      await t.run((ctx) => ctx.db.query("competitions").collect()),
+    ).toHaveLength(0);
+    const competition_id = await create();
+    const admin = await t.query(internal.accounts.lookup, {
+      competition_id,
+      role: "admin",
+      name: args.email,
+    });
+    const host = await t.query(internal.accounts.lookup, {
+      competition_id,
+      role: "quizmaster",
+      name: args.quizmaster,
+    });
+    expect(admin?.key).toBeTruthy();
+    expect(host?.key).toBeTruthy();
+    expect(admin?.key).not.toBe(host?.key);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

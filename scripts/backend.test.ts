@@ -424,3 +424,22 @@ it("maps the authenticated round into the original portal without leaking answer
     vi.unstubAllGlobals();
   }
 });
+
+it("imports numbered Markdown without requiring TYPE metadata", () => {
+  const rows = parseQuestionsFromText([
+    "# Christmas Bible Quiz", "", "## 1. Where was Jesus born?", "",
+    "- A) Nazareth", "- B) Bethlehem", "", "**Answer:** B. Bethlehem",
+    "### Question 2", "Who visited the shepherds?", "**Answer:** An angel",
+    "3. Mary was the mother of Jesus.", "Answer: True"
+  ].join("\n"));
+  expect(rows.map(r=>[r.prompt,r.type,r.correctAnswer,r.isValid])).toEqual([
+    ["Where was Jesus born?","multiple_choice","B",true],
+    ["Who visited the shepherds?","fill_in_blank","An angel",true],
+    ["Mary was the mother of Jesus.","true_false","true",true]
+  ]);
+});
+it("keeps wrapped PDF lines and rejects conflicting answer keys",()=>{
+  const rows=parseQuestionsFromText("1) Where was\nJesus born?\nA. Nazareth\nB. Bethlehem\nAnswer: Bethlehem\n2) Which town?\nA. Nazareth\nB. Bethlehem\nAnswer: A) Bethlehem");
+  expect(rows[0]).toMatchObject({prompt:"Where was Jesus born?",correctAnswer:"B",isValid:true});
+  expect(rows[1].isValid).toBe(false);
+});

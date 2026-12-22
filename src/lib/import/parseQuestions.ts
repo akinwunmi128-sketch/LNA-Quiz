@@ -1,6 +1,9 @@
 ﻿import type { QuestionType, AnswerType, QuestionOption } from '@/types/domain';
 
+import {joinAnswerKey,answerVariants} from './answerKey';
+
 export interface ParsedQuestionDraft {
+  round?: string;
   rowId: string;
   sourceLine?: number;
   type: QuestionType | null;
@@ -112,10 +115,14 @@ function parseBlock(block: string): Partial<ParsedQuestionDraft> {
       else if (key === 'answer_type' || key === 'answer type') draft.answerType = normalizeAnswerType(val, draft.type ?? null);
       else if (key === 'q' || key === 'question' || key === 'prompt') draft.prompt = val;
       else if (/^[abcd]$/.test(key)) optionMap.set(key.toUpperCase(), val);
-      else if (key === 'ans' || key === 'answer' || key === 'correct_answer' || key === 'correct answer') draft.correctAnswer = val;
+      else if (key === 'ans' || key === 'answer' || key === 'correct_answer' || key === 'correct answer') {
+        const [answer,...aliases]=answerVariants(val);
+        draft.correctAnswer=answer;
+        draft.acceptedAliases?.push(...aliases);
+      }
       else if (key === 'points') draft.points = Number(val);
       else if (key === 'time' || key === 'time_limit_sec') draft.timeLimitSec = Number(val);
-      else if (key === 'aliases' || key === 'accepted_aliases') draft.acceptedAliases = val.split(/[|,]/).map(s => s.trim()).filter(Boolean);
+      else if (key === 'aliases' || key === 'accepted_aliases') draft.acceptedAliases?.push(...val.split(/[|,]/).map(s => s.trim()).filter(Boolean));
       continue;
     }
     const qn = line.match(/^\d+[\).\-]\s*(.+)$/);
@@ -190,8 +197,12 @@ function normalizeDraft(partial: Partial<ParsedQuestionDraft>): ParsedQuestionDr
 }
 
 export function parseQuestionsFromText(raw: string): ParsedQuestionDraft[] {
-  const blocks = splitBlocks(raw);
-  const drafts = blocks.map(parseBlock).map(normalizeDraft);
+  const keyed = joinAnswerKey(raw);
+  const drafts: ParsedQuestionDraft[] = keyed ? keyed.map(({round,text}) => {
+    const blocks = splitBlocks(text);
+    if (blocks.length !== 1) throw Error("Check question numbering and line breaks.");
+    return {...normalizeDraft(parseBlock(blocks[0])), round};
+  }) : splitBlocks(raw).map(parseBlock).map(normalizeDraft);
   const seen = new Map<string, number>();
   drafts.forEach((d, i) => {
     const k = d.prompt.toLowerCase();

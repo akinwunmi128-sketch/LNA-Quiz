@@ -246,16 +246,15 @@ export function BoundPage({
         if (!target) throw Error("Choose a competitor by full name");
         return vote({ kind: "prediction", target });
       }, "Prediction saved"),
-    save: (form, file) =>
-      run(async () => {
-        const fields = Object.fromEntries(
-          Object.entries(form)
-            .filter(([k]) => k !== "fullName")
-            .map(([k, v]) => [snake(k), v]),
-        );
-        if (file) return sendPhoto(file, owner, fields, upload);
-        return saveBio({ target: owner, data: fields });
-      }, "Profile saved"),
+    save: async (form, file) => {
+      const fields = Object.fromEntries(
+        Object.entries(form)
+          .filter(([k]) => k !== "fullName")
+          .map(([k, v]) => [snake(k), v]),
+      );
+      if (file) return sendPhoto(file, owner, fields, upload);
+      await saveBio({ target: owner, data: fields });
+    },
   };
   if (!ready || (role === "participant" && !profile)) return null;
   return (

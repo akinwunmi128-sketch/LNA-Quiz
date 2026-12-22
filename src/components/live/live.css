@@ -141,3 +141,22 @@
     animation: none;
   }
 }
+
+/* Staff controls share the existing dashboard grid and card spacing. */
+.portal.staff-card,
+.portal.staff-inline {
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.portal.staff-card {
+  padding: 1.5rem;
+}
+.portal.staff-inline {
+  padding: 0;
+  margin-top: 1rem;
+}
+.portal.staff-card .row > * {
+  max-width: 100%;
+}

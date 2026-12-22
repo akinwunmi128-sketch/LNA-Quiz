@@ -264,10 +264,10 @@ export function Board({ audience }: { audience: boolean }) {
     </section>
   );
 }
-export function Review({ id }: { id: Id<"sessions"> }) {
+export function Review({ id, staff }: { id: Id<"sessions">; staff: boolean }) {
   const list = useQuery(api.game.review, { session_id: id });
   return (
-    <details>
+    <details open={staff}>
       <summary>Review answers</summary>
       {list?.map((r) => (
         <p key={r.question._id}>

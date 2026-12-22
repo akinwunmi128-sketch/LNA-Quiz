@@ -1,4 +1,5 @@
 "use client";
+import { Builder, JoinLinks, ParticipantScores, RoundControls, StageDisplay } from "@/components/live/Host";
 import {useEvent} from "@/components/live/context";
 import { motion } from "framer-motion";
 import { ConnectionBadge } from "@/components/system/ConnectionBadge";
@@ -38,8 +39,17 @@ export default function QuizmasterPage() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const sessionConfig = activeSession ? sessionConfigs[activeSession.id] : undefined;
-  const rounds = sessionConfig?.rounds ?? [];
-  const activeRound = rounds.find((r) => r.id === sessionConfig?.activeRoundId) ?? rounds[0];
+  // Each published Convex round is a session. Keep the original four slots
+  // visible without sending placeholder IDs to the game controller.
+  const rounds = live
+    ? sessions.flatMap((session) => sessionConfigs[session.id]?.rounds ?? [])
+    : sessionConfig?.rounds ?? [];
+  const activeRound = rounds.find((r) => r.id === sessionConfig?.activeRoundId) ?? (live ? undefined : rounds[0]);
+  const roundSlots = live ? Array.from({length: Math.max(4, rounds.length)}, (_, i) => rounds[i]) : rounds;
+  const canOpenRound = (index: number) => !live || (
+    !!sessions[index] && sessions[index].status !== "ended" &&
+    (!activeSession || activeSession.status === "ended")
+  );
   const activeRoundType: RoundType = activeRound?.type ?? "speed_accuracy";
   const scoreParticipantId = scoreTarget || participants[0]?.id || "";
 
@@ -140,8 +150,8 @@ export default function QuizmasterPage() {
               <div className="rounded-[28px] bg-white p-6 shadow-card">
                 <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Session queue</p>
                 <div className="mt-4 grid gap-3 md:grid-cols-3">
-                  {sessions.map((s) => (
-                    <button key={s.id} onClick={() => void run("SET_PHASE", { phase: "session_ready",sessionId:s.id }, "quizmaster")} className={cn("min-h-[72px] rounded-2xl px-4 py-3 text-left ring-1 transition", s.id === activeSession?.id ? "bg-[#0A08AB] text-white ring-transparent shadow-lime" : "bg-[#F4F6F9] text-[#0D0F0E] ring-[#E2E8F0] hover:bg-[#E2E8F0]/60")}>
+                  {sessions.map((s, index) => (
+                    <button key={s.id} disabled={!canOpenRound(index)} onClick={() => void run("SET_PHASE", { phase: "session_ready",sessionId:s.id }, "quizmaster")} className={cn("min-h-[72px] rounded-2xl px-4 py-3 text-left ring-1 transition", s.id === activeSession?.id ? "bg-[#0A08AB] text-white ring-transparent shadow-lime" : "bg-[#F4F6F9] text-[#0D0F0E] ring-[#E2E8F0] hover:bg-[#E2E8F0]/60")}>
                       <p className="text-sm font-bold">{s.title}</p>
                       <p className={cn("mt-1 text-[11px]", s.id === activeSession?.id ? "text-white/80" : "text-slate-500")}>{s.countdownDurationSec}s · {s.questionType.replace("_", " ")}</p>
                     </button>
@@ -152,16 +162,19 @@ export default function QuizmasterPage() {
               <div className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#CBD5E1]">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">4-round format</p>
+                    <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">{Math.max(4, rounds.length)}-round format</p>
                     <h2 className="mt-2 font-display text-xl font-extrabold text-[#0D0F0E]">Round operator controls</h2>
-                    <p className="mt-1 text-sm text-slate-500">Active round: <span className="font-bold text-[#0D0F0E]">{activeRound?.name ?? "none"}</span> · {activeRoundType ? ROUND_TYPE_LABELS[activeRoundType] : "—"}</p>
+                    <p className="mt-1 text-sm text-slate-500">Active round: <span className="font-bold text-[#0D0F0E]">{activeRound?.name ?? "none"}</span> · {live ? (activeSession ? activeSession.allowSelfAdvance ? "Self-paced" : "Host-paced" : "—") : ROUND_TYPE_LABELS[activeRoundType]}</p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {rounds.map((r, i) => (
+                    {roundSlots.map((r, i) => (
                       <button
-                        key={r.id}
-                        onClick={() => void run("ACTIVE_ROUND_UPDATED", { roundId: r.id }, "quizmaster")}
-                        className={cn("min-h-[38px] rounded-lg px-3 text-xs font-extrabold ring-1", r.id === activeRound?.id ? "bg-[#0A08AB] text-white ring-[#0A08AB]" : "bg-[#F1F5F9] text-[#0D0F0E] ring-[#CBD5E1]")}
+                        key={r?.id ?? "empty-" + i}
+                        title={r?.name ?? "Round not configured"}
+                        aria-pressed={!!r && r.id === activeRound?.id}
+                        disabled={!r || !canOpenRound(i)}
+                        onClick={() => r && void run("ACTIVE_ROUND_UPDATED", { roundId: r.id }, "quizmaster")}
+                        className={cn("min-h-[38px] rounded-lg px-3 text-xs font-extrabold ring-1 disabled:cursor-default", !r && "opacity-50", r && r.id === activeRound?.id ? "bg-[#0A08AB] text-white ring-[#0A08AB]" : "bg-[#F1F5F9] text-[#0D0F0E] ring-[#CBD5E1]")}
                       >
                         R{i + 1}
                       </button>
@@ -315,6 +328,9 @@ export default function QuizmasterPage() {
               </div>
 
               <ThemeSwitcher actorRole="quizmaster" />
+              {live && <RoundControls data={live.data} run={live.run} />}
+              {live && <div className="rounded-[28px] bg-white p-6 shadow-card"><Builder run={live.run} /></div>}
+              {live && <ParticipantScores run={live.run} />}
             </section>
 
             <aside className="space-y-6">
@@ -374,6 +390,8 @@ export default function QuizmasterPage() {
               </div>
             </div>
             <IntroFieldControls compact />
+            {live && <StageDisplay data={live.data} run={live.run} />}
+            {live && <JoinLinks data={live.data} run={live.run} />}
             </aside>
           </div>
         </div>

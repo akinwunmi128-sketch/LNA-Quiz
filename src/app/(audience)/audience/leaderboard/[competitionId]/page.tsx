@@ -1,11 +1,13 @@
 'use client';
+import { use } from 'react';
 import Link from 'next/link';
 import { LeaderboardTable } from '@/components/leaderboard/LeaderboardTable';
 import { ThemeBadge } from '@/components/system/ThemeBadge';
 import { KillSwitchGuard } from '@/components/system/KillSwitchGuard';
 import { SiteTour } from '@/components/tour/SiteTour';
 
-export default function AudienceLeaderboardCompetitionPage({ params }: { params: { competitionId: string } }) {
+export default function AudienceLeaderboardCompetitionPage({ params }: { params: Promise<{ competitionId: string }> }) {
+  const { competitionId } = use(params);
   return (
     <KillSwitchGuard site="audience">
     <main className="min-h-[100dvh] overflow-x-hidden px-4 py-6 pb-[calc(1.75rem+env(safe-area-inset-bottom))] md:px-8">
@@ -17,7 +19,7 @@ export default function AudienceLeaderboardCompetitionPage({ params }: { params:
               <SiteTour tourKey="audience-leaderboard-competition" />
             </div>
             <h1 className="mt-2 font-display text-3xl md:text-4xl font-extrabold text-[#0D0F0E]">Top Competitors</h1>
-            <p className="mt-2 truncate font-mono text-xs text-slate-500">{params.competitionId} · <Link href="/guide" className="font-semibold text-[#0A08AB] underline decoration-[#0A08AB]/30 underline-offset-4">User Guide</Link></p>
+            <p className="mt-2 truncate font-mono text-xs text-slate-500">{competitionId} · <Link href="/guide" className="font-semibold text-[#0A08AB] underline decoration-[#0A08AB]/30 underline-offset-4">User Guide</Link></p>
           </div>
           <ThemeBadge />
         </div>

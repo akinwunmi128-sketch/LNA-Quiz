@@ -10,6 +10,7 @@ import { KillSwitchGuard } from "@/components/system/KillSwitchGuard";
 import { ThemeSwitcher } from "@/components/system/ThemeSwitcher";
 import { IntroFieldControls } from "@/components/stage/IntroFieldControls";
 import { QuestionFileUploader } from "@/components/import/QuestionFileUploader";
+import { SiteTour } from '@/components/tour/SiteTour';
 import { useGameStore } from "@/stores/useGameStore";
 import { useLiveAction } from "@/hooks/useLiveAction";
 import { DEMO_COMPETITION_ID, DEMO_COMPETITION_NAME, isDemoMode } from "@/lib/demo/mode";
@@ -80,6 +81,11 @@ export default function QuizmasterPage() {
   return (
     <KillSwitchGuard site="quizmaster">
       <main className="min-h-[100dvh] px-4 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))] md:px-8">
+        <div className="mx-auto mb-4 flex max-w-[1600px] flex-wrap items-center gap-3" data-tour="qm-header">
+          <p className="text-xs font-extrabold uppercase tracking-[0.24em] text-[#2563EB]">Quizmaster / Live Console</p>
+          <SiteTour tourKey="quizmaster" />
+          <a href="/guide" className="text-xs font-semibold text-[#0A08AB] underline decoration-[#0A08AB]/30 underline-offset-4">User Guide</a>
+        </div>
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>

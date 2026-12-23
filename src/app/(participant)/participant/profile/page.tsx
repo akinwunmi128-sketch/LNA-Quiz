@@ -7,6 +7,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ConnectionBadge } from '@/components/system/ConnectionBadge';
 import { DigitalClock } from '@/components/clock/DigitalClock';
 import { KillSwitchGuard } from '@/components/system/KillSwitchGuard';
+import { SiteTour } from '@/components/tour/SiteTour';
 import { useGameStore } from '@/stores/useGameStore';
 import { compressImageToWebP } from '@/lib/utils/compression';
 
@@ -77,8 +78,12 @@ export default function ParticipantProfilePage() {
       <div className="mx-auto max-w-5xl">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#CBD5E1] pb-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#0A08AB]">Participant Portal</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#0A08AB]">Participant Portal</p>
+              <SiteTour tourKey="participant-profile" />
+            </div>
             <h1 className="mt-2 font-display text-2xl font-extrabold text-[#0D0F0E] sm:text-3xl">Profile &amp; Registration</h1>
+            <p className="mt-1 text-sm text-slate-500">These details can appear on the stage intro when enabled by admin. <a href="/guide" className="font-semibold text-[#0A08AB] underline decoration-[#0A08AB]/30 underline-offset-4">User Guide</a></p>
           </div>
           <div className="flex flex-wrap items-center gap-3"><ConnectionBadge /><DigitalClock /></div>
         </div>
@@ -103,7 +108,7 @@ export default function ParticipantProfilePage() {
             </motion.section>
           </div>
         ) : (
-        <form className="mt-8 rounded-3xl bg-white p-5 shadow-card ring-1 ring-[#E2E8F0] sm:p-6 md:p-8" onSubmit={submit}>
+        <form className="mt-8 rounded-3xl bg-white p-5 shadow-card ring-1 ring-[#E2E8F0] sm:p-6 md:p-8" data-tour="profile-form" onSubmit={submit}>
           <fieldset disabled={saving} className="min-w-0 space-y-5">
           <p className="text-sm text-slate-600">Complete your extended profile. PII (email/phone/DOB) is hidden from public/stage views by default.</p>
           <div className="grid gap-4 md:grid-cols-2">
@@ -115,10 +120,10 @@ export default function ParticipantProfilePage() {
             <label key={k} className="block"><span className="text-sm font-medium text-slate-700">{label}</span><textarea value={form[k]} onChange={set(k)} className="mt-2 w-full rounded-xl bg-white px-4 py-3 text-base text-[#0D0F0E] ring-1 ring-[#CBD5E1] outline-none focus:ring-2 focus:ring-[#0A08AB]/30" rows={3} /></label>
           ))}
           <div className="rounded-2xl bg-[#F8FAFC] p-4 ring-1 ring-[#CBD5E1]">
-            <label className="block"><span className="text-sm font-medium text-slate-700">Profile image (compressed to WebP &lt; 500KB)</span><input type="file" disabled={processing} accept="image/*" onChange={(e)=>onPhoto(e.target.files?.[0])} className="mt-2 block w-full text-base text-slate-600" /></label>
+            <label className="block" data-tour="profile-photo"><span className="text-sm font-medium text-slate-700">Profile image (compressed to WebP &lt; 500KB)</span><input type="file" disabled={processing} accept="image/*" onChange={(e)=>onPhoto(e.target.files?.[0])} className="mt-2 block w-full text-base text-slate-600" /></label>
             {photoName && <p className="mt-2 text-xs font-medium text-emerald-700">Ready: {photoName}</p>}
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3" data-tour="profile-save">
             <button disabled={processing || !controls?.participantProfileEditEnabled} className="min-h-[52px] rounded-xl bg-amber-400 px-5 py-3 font-semibold text-slate-950 transition-transform active:scale-[0.98] disabled:opacity-40">{processing ? 'Preparing photo…' : saving ? 'Saving…' : 'Save profile'}</button>
             {error && <span role="alert" className="text-sm font-medium text-rose-700">{error}</span>}
             {!controls?.participantProfileEditEnabled && <span className="text-sm font-medium text-rose-600">Profile edits disabled by Admin.</span>}

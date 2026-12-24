@@ -1,3 +1,4 @@
+import { buildJoinUrl } from "@/lib/qr/buildAudienceUrl";
 import { useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { QRCodeSVG } from "qrcode.react";
@@ -239,12 +240,7 @@ export function JoinLinks({ data, run }: Props) {
             portal === "participants"
               ? flags.participant_site_enabled
               : flags.audience_site_enabled;
-          const link =
-            window.location.origin +
-            "/" +
-            portal +
-            "?comp=" +
-            encodeURIComponent(c._id);
+          const link = buildJoinUrl(window.location.origin, portal, c._id);
           return (
             <div key={portal} className="min-w-0">
               <h2>{portal === "participants" ? "Competitors" : "Audience"}</h2>

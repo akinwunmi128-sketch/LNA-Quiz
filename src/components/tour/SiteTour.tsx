@@ -86,33 +86,50 @@ export function SiteTour({ tourKey }: { tourKey: string }) {
 
   const step = steps[index];
 
-  // highlight target
+  // highlight target (retry briefly when the target lives behind a tab switch)
   useEffect(() => {
     if (!open || !step?.target || typeof document === "undefined") return;
-    const el = document.querySelector<HTMLElement>(`[data-tour="${CSS.escape(step.target)}"]`);
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
-    const prevOutline = el.style.outline;
-    const prevOutlineOffset = el.style.outlineOffset;
-    const prevBoxShadow = el.style.boxShadow;
-    const prevPosition = el.style.position;
-    const prevZIndex = el.style.zIndex;
-    const prevBorderRadius = el.style.borderRadius;
-    el.style.outline = "3px solid #3B82F6";
-    el.style.outlineOffset = "4px";
-    el.style.boxShadow = "0 0 0 6px rgba(59,130,246,0.18)";
-    el.style.borderRadius = el.style.borderRadius || "12px";
-    // lift above overlay backdrop only if not already positioned in a way that would break; use relative fallback
-    const computed = window.getComputedStyle(el).position;
-    if (computed === "static") el.style.position = "relative";
-    el.style.zIndex = "61";
+    const target = step.target;
+    window.dispatchEvent(new CustomEvent("afc-tour-step", { detail: { target } }));
+    let raf = 0;
+    let attempts = 0;
+    let restore: (() => void) | undefined;
+
+    const highlight = () => {
+      const el = document.querySelector<HTMLElement>(`[data-tour="${CSS.escape(target)}"]`);
+      if (!el) {
+        if (attempts++ < 20) raf = window.requestAnimationFrame(highlight);
+        return;
+      }
+      el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+      const prevOutline = el.style.outline;
+      const prevOutlineOffset = el.style.outlineOffset;
+      const prevBoxShadow = el.style.boxShadow;
+      const prevPosition = el.style.position;
+      const prevZIndex = el.style.zIndex;
+      const prevBorderRadius = el.style.borderRadius;
+      el.style.outline = "3px solid #3B82F6";
+      el.style.outlineOffset = "4px";
+      el.style.boxShadow = "0 0 0 6px rgba(59,130,246,0.18)";
+      el.style.borderRadius = el.style.borderRadius || "12px";
+      // lift above overlay backdrop only if not already positioned in a way that would break; use relative fallback
+      const computed = window.getComputedStyle(el).position;
+      if (computed === "static") el.style.position = "relative";
+      el.style.zIndex = "61";
+      restore = () => {
+        el.style.outline = prevOutline;
+        el.style.outlineOffset = prevOutlineOffset;
+        el.style.boxShadow = prevBoxShadow;
+        el.style.position = prevPosition;
+        el.style.zIndex = prevZIndex;
+        el.style.borderRadius = prevBorderRadius;
+      };
+    };
+
+    highlight();
     return () => {
-      el.style.outline = prevOutline;
-      el.style.outlineOffset = prevOutlineOffset;
-      el.style.boxShadow = prevBoxShadow;
-      el.style.position = prevPosition;
-      el.style.zIndex = prevZIndex;
-      el.style.borderRadius = prevBorderRadius;
+      if (raf) window.cancelAnimationFrame(raf);
+      restore?.();
     };
   }, [open, step]);
 

@@ -23,6 +23,7 @@ import { QuestionImportWizard } from "@/components/import/QuestionImportWizard";
 import { ThemeBadge } from "@/components/system/ThemeBadge";
 import { ThemeSwitcher } from "@/components/system/ThemeSwitcher";
 import { IntroFieldControls } from "@/components/stage/IntroFieldControls";
+import { StageProjectorPreview } from "@/components/stage/StageProjectorPreview";
 import { useGameStore } from "@/stores/useGameStore";
 import { SiteTour } from '@/components/tour/SiteTour';
 import { useLiveAction } from "@/hooks/useLiveAction";
@@ -54,6 +55,7 @@ const SITE_CONTROLS: typeof CONTROL_ROWS = [
 export default function AdminPage() {
   const controls = useGameStore((s) => s.systemControls);
   const gameState = useGameStore((s) => s.gameState);
+  const stageLeaderboardVisible = useGameStore((s) => s.stageLeaderboardVisible);
   const tracker = useGameStore((s) => s.tracker);
   const presence = useGameStore((s) => s.presenceCounts);
   const issueReports = useGameStore((s) => s.issueReports);
@@ -86,6 +88,9 @@ export default function AdminPage() {
   const enabled = (key: keyof SystemControls) => controls?.[key] !== false;
   const toggle = (key: keyof SystemControls) => {
     void run("KILL_SWITCH_UPDATED", { controls: { [key]: !enabled(key) }, target: key }, "admin");
+  };
+  const toggleStageLeaderboard = () => {
+    void run("STAGE_LEADERBOARD_TOGGLED", { visible: !stageLeaderboardVisible }, "admin");
   };
 
   const generateRoster = () => {
@@ -220,7 +225,7 @@ export default function AdminPage() {
               {renderSwitches(CONTROL_ROWS)}
             </div>
 
-            <div className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#E2E8F0]">
+            <div className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#E2E8F0]" data-tour="admin-sessions">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Sessions &amp; rounds</p>
@@ -408,7 +413,7 @@ export default function AdminPage() {
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 {([
-                  ["winner_reveal", "Top 3 podium"],
+                  ["winner_reveal", "Final winners podium"],
                   ["intro", "Participant intro"],
                   ["spotlight_pulse", "Spotlight pulse"],
                   ["confetti", "Confetti burst"],
@@ -458,6 +463,39 @@ export default function AdminPage() {
           </section>
 
           <section className="space-y-6">
+            <div className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#E2E8F0]" data-tour="admin-controls">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Stage projector display</p>
+                  <h2 className="mt-1.5 font-display text-xl font-extrabold text-[#0D0F0E]">Live leaderboard control</h2>
+                  <p className="mt-1 text-sm text-slate-500">Flash the horizontal live leaderboard on stage, then switch back to the question view.</p>
+                </div>
+                <span className={cn(
+                  "rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] ring-1",
+                  stageLeaderboardVisible
+                    ? "bg-[#EEF2FF] text-[#0A08AB] ring-[#BFDBFE]"
+                    : "bg-[#F4F6F9] text-slate-500 ring-[#E2E8F0]",
+                )}>
+                  {stageLeaderboardVisible ? "Leaderboard on stage" : "Question view"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={toggleStageLeaderboard}
+                aria-pressed={stageLeaderboardVisible}
+                className={cn(
+                  "mt-4 min-h-[52px] w-full rounded-2xl px-5 text-sm font-extrabold ring-1 transition",
+                  stageLeaderboardVisible
+                    ? "bg-[#0D0F0E] text-white ring-[#0D0F0E] hover:bg-black"
+                    : "bg-[#0A08AB] text-white ring-[#0A08AB] shadow-lime hover:bg-[#070580]",
+                )}
+              >
+                {stageLeaderboardVisible ? "Switch back to Question View" : "Show Live Leaderboard on Stage"}
+              </button>
+            </div>
+
+            <StageProjectorPreview href={"/stage/" + eventId + (live ? "?operator=admin" : "")} />
+
             <div className="rounded-[28px] bg-white p-6 shadow-card">
               <h2 className="font-display text-xl font-extrabold text-[#0D0F0E]">Live telemetry</h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -492,7 +530,7 @@ export default function AdminPage() {
               </div>
             </div>
 
-            <div className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#E2E8F0]">
+            <div className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#E2E8F0]" data-tour="admin-people">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Integrity</p>

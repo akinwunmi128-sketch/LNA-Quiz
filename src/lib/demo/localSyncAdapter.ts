@@ -101,6 +101,7 @@ export type DemoSnapshot = {
   activeQuestion: Question | null;
   tracker: SubmissionTracker | null;
   showQrOnStage: boolean;
+  stageLeaderboardVisible: boolean;
   audienceUrl: string;
   lastAnimation: { name: string; at: number } | null;
   introSpotlight: { paused: boolean; index: number };
@@ -121,6 +122,7 @@ export type DemoAction =
   | 'INTRO_FIELDS_UPDATED'
   | 'THEME_CHANGED'
   | 'QR_TOGGLED'
+  | 'STAGE_LEADERBOARD_TOGGLED'
   | 'STAGE_ANIMATION'
   | 'INTRO_SPOTLIGHT_UPDATED'
   | 'FLAG_ISSUE_REPORTED'
@@ -247,6 +249,7 @@ function createSeedSnapshot(): DemoSnapshot {
       updatedAt: nowIso,
     },
     showQrOnStage: false,
+    stageLeaderboardVisible: false,
     audienceUrl: buildAudienceUrl(
       typeof window !== 'undefined' ? window.location.origin : process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
       DEMO_COMPETITION_ID,
@@ -300,6 +303,8 @@ export function readDemoSnapshot(): DemoSnapshot {
           claimedNumbers: parsed.claimedNumbers ?? [],
           rapidFire: parsed.rapidFire ?? seed.rapidFire,
           scoreAdjustments: parsed.scoreAdjustments ?? [],
+          showQrOnStage: Boolean(parsed.showQrOnStage),
+          stageLeaderboardVisible: Boolean(parsed.stageLeaderboardVisible),
           introSpotlight: parsed.introSpotlight ?? seed.introSpotlight,
           issueReports: parsed.issueReports ?? [],
           submissions: parsed.submissions ?? [],
@@ -540,6 +545,14 @@ export function publishDemoAction(
       snapshot.audienceUrl = url;
       eventType = 'QR_TOGGLED';
       eventPayload = { showOnStage: snapshot.showQrOnStage, audienceUrl: url };
+      break;
+    }
+    case 'STAGE_LEADERBOARD_TOGGLED': {
+      snapshot.stageLeaderboardVisible = payload.visible === undefined
+        ? !snapshot.stageLeaderboardVisible
+        : Boolean(payload.visible);
+      eventType = 'STATE_SNAPSHOT';
+      eventPayload = { stageLeaderboardVisible: snapshot.stageLeaderboardVisible };
       break;
     }
     case 'STAGE_ANIMATION': {

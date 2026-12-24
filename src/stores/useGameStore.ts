@@ -25,6 +25,7 @@ interface LiveState {
   tracker: SubmissionTracker | null;
   pendingSubmissions: Array<{ localId: string; questionId: string; answer: string; responseTimeMs: number; status: 'pending'|'confirmed'|'failed' }>;
   showQrOnStage: boolean;
+  stageLeaderboardVisible: boolean;
   audienceUrl: string | null;
   lastAnimation: { name: string; at: number } | null;
   introSpotlight: { paused: boolean; index: number };
@@ -62,7 +63,7 @@ export const useGameStore = create<LiveState>()(persist((set, get) => ({
   competitionId: null, gameState: null, systemControls: null, activeSession: null, activeQuestion: null,
   theme: 'standard', demoParticipants: [], demoLeaderboard: [], demoSessions: [], demoQuestions: [], demoAudienceCount: 0,
   clockOffsetMs: 0, rttMs: 0, connectionStatus: 'offline', lastAppliedVersion: 0, seenEventIds: [],
-  tracker: null, pendingSubmissions: [], showQrOnStage: false, audienceUrl: null, lastAnimation: null, introSpotlight: { paused: false, index: 0 }, issueReports: [],
+  tracker: null, pendingSubmissions: [], showQrOnStage: false, stageLeaderboardVisible: false, audienceUrl: null, lastAnimation: null, introSpotlight: { paused: false, index: 0 }, issueReports: [],
   sessionConfigs: {}, claimedNumbers: [], rapidFire: { running: false, endsAt: null, correct: 0, wrong: 0, skip: 0 }, scoreAdjustments: [],
   presenceCounts: { activeCompetitorCount: 0, connectedAudienceCount: 0 },
   setCompetitionId: (id) => set({ competitionId: id, systemControls: get().systemControls ?? (id ? defaultControls(id) : null) }),
@@ -86,6 +87,7 @@ export const useGameStore = create<LiveState>()(persist((set, get) => ({
     demoAudienceCount: snapshot.audienceCount,
     tracker: snapshot.tracker,
     showQrOnStage: snapshot.showQrOnStage,
+    stageLeaderboardVisible: Boolean(snapshot.stageLeaderboardVisible),
     audienceUrl: snapshot.audienceUrl,
     lastAnimation: snapshot.lastAnimation,
     introSpotlight: snapshot.introSpotlight ?? { paused: false, index: 0 },
@@ -108,9 +110,20 @@ export const useGameStore = create<LiveState>()(persist((set, get) => ({
     const nextSeen = [...s.seenEventIds, event.eventId].slice(-200);
     const base: Partial<LiveState> = { lastAppliedVersion: Math.max(s.lastAppliedVersion, event.stateVersion), seenEventIds: nextSeen, connectionStatus: 'live' };
     switch (event.type) {
-      case 'STATE_SNAPSHOT':
-        set({ ...base, gameState: event.payload.gameState, systemControls: event.payload.systemControls, activeSession: event.payload.session ?? s.activeSession, activeQuestion: event.payload.question ?? s.activeQuestion });
+      case 'STATE_SNAPSHOT': {
+        const snapshotPayload = event.payload as { stageLeaderboardVisible?: unknown };
+        set({
+          ...base,
+          gameState: event.payload.gameState,
+          systemControls: event.payload.systemControls,
+          activeSession: event.payload.session ?? s.activeSession,
+          activeQuestion: event.payload.question ?? s.activeQuestion,
+          ...(typeof snapshotPayload.stageLeaderboardVisible === 'boolean'
+            ? { stageLeaderboardVisible: snapshotPayload.stageLeaderboardVisible }
+            : {}),
+        });
         return;
+      }
       case 'QUESTION_PUSHED':
         set({ ...base, gameState: event.payload.gameState, activeQuestion: event.payload.question });
         return;

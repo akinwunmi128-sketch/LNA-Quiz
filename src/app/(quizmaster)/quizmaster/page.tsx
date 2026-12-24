@@ -10,6 +10,7 @@ import { KillSwitchGuard } from "@/components/system/KillSwitchGuard";
 import { ThemeSwitcher } from "@/components/system/ThemeSwitcher";
 import { IntroFieldControls } from "@/components/stage/IntroFieldControls";
 import { QuestionFileUploader } from "@/components/import/QuestionFileUploader";
+import { RoundSettings } from "@/components/quizmaster/RoundSettings";
 import { SiteTour } from '@/components/tour/SiteTour';
 import { useGameStore } from "@/stores/useGameStore";
 import { useLiveAction } from "@/hooks/useLiveAction";
@@ -30,6 +31,7 @@ export default function QuizmasterPage() {
   const claimedNumbers = useGameStore((s) => s.claimedNumbers);
   const rapidFire = useGameStore((s) => s.rapidFire);
   const scoreAdjustments = useGameStore((s) => s.scoreAdjustments);
+  const stageLeaderboardVisible = useGameStore((s) => s.stageLeaderboardVisible);
   const run = useLiveAction();
   const live=useEvent();
   const eventId=live?.data.competition._id??DEMO_COMPETITION_ID;
@@ -38,6 +40,7 @@ export default function QuizmasterPage() {
   const [scoreDelta, setScoreDelta] = useState("10");
   const [scoreReason, setScoreReason] = useState("");
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [tab, setTab] = useState<"questions" | "settings">("questions");
 
   const sessionConfig = activeSession ? sessionConfigs[activeSession.id] : undefined;
   // Each published Convex round is a session. Keep the original four slots
@@ -59,6 +62,15 @@ export default function QuizmasterPage() {
     const id = window.setInterval(() => setNowMs(Date.now()), 500);
     return () => window.clearInterval(id);
   }, [rapidFire.running]);
+  useEffect(() => {
+    const onTourStep = (e: Event) => {
+      const target = (e as CustomEvent<{ target?: string }>).detail?.target;
+      if (target === "qm-import" || target === "qm-settings") setTab("settings");
+      if (target === "qm-controls" || target === "qm-round-tools") setTab("questions");
+    };
+    window.addEventListener("afc-tour-step", onTourStep);
+    return () => window.removeEventListener("afc-tour-step", onTourStep);
+  }, []);
   const rapidSeconds = rapidFire.endsAt ? Math.max(0, Math.ceil((new Date(rapidFire.endsAt).getTime() - nowMs) / 1000)) : (activeRound?.durationSec ?? 60);
 
   const claimNumber = (n: number) => { void run("NUMBER_CLAIMED", { number: n }, "quizmaster"); };
@@ -83,10 +95,36 @@ export default function QuizmasterPage() {
       <main className="min-h-[100dvh] px-4 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))] md:px-8">
         <div className="mx-auto mb-4 flex max-w-[1600px] flex-wrap items-center gap-3" data-tour="qm-header">
           <p className="text-xs font-extrabold uppercase tracking-[0.24em] text-[#2563EB]">Quizmaster / Live Console</p>
-          <SiteTour tourKey="quizmaster" />
-          <a href="/guide" className="text-xs font-semibold text-[#0A08AB] underline decoration-[#0A08AB]/30 underline-offset-4">User Guide</a>
         </div>
         <div className="mx-auto max-w-7xl">
+          <nav aria-label="Quizmaster sections" className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl bg-white p-2 shadow-card ring-1 ring-[#E2E8F0]" data-tour="qm-tabs">
+            <button
+              type="button"
+              onClick={() => setTab("questions")}
+              aria-pressed={tab === "questions"}
+              className={cn(
+                "min-h-[44px] rounded-xl px-4 py-2 text-sm font-extrabold transition",
+                tab === "questions" ? "bg-[#0A08AB] text-white shadow-sm" : "text-slate-600 hover:bg-[#F4F6F9]",
+              )}
+            >
+              Questions Control
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("settings")}
+              aria-pressed={tab === "settings"}
+              className={cn(
+                "min-h-[44px] rounded-xl px-4 py-2 text-sm font-extrabold transition",
+                tab === "settings" ? "bg-[#0A08AB] text-white shadow-sm" : "text-slate-600 hover:bg-[#F4F6F9]",
+              )}
+            >
+              Settings
+            </button>
+            <div className="ml-auto flex flex-wrap items-center gap-3 pr-1">
+              <SiteTour tourKey="quizmaster" />
+              <a href="/guide" className="text-xs font-semibold text-[#0A08AB] underline decoration-[#0A08AB]/30 underline-offset-4">User Guide</a>
+            </div>
+          </nav>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.24em] text-slate-500">Quizmaster Dashboard</p>
@@ -104,9 +142,10 @@ export default function QuizmasterPage() {
             </div>
           </div>
 
+          {tab === "questions" ? (
           <div className="mt-8 grid gap-6 xl:grid-cols-[1.18fr_.82fr]">
             <section className="space-y-6">
-              <div className="rounded-[28px] bg-white p-6 shadow-card">
+              <div className="rounded-[28px] bg-white p-6 shadow-card" data-tour="qm-controls">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Now running</p>
@@ -151,8 +190,6 @@ export default function QuizmasterPage() {
                 </div>
               </div>
 
-              <QuestionFileUploader />
-
               <div className="rounded-[28px] bg-white p-6 shadow-card">
                 <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Session queue</p>
                 <div className="mt-4 grid gap-3 md:grid-cols-3">
@@ -165,7 +202,7 @@ export default function QuizmasterPage() {
                 </div>
               </div>
 
-              <div className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#CBD5E1]">
+              <div className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#CBD5E1]" data-tour="qm-round-tools">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">{Math.max(4, rounds.length)}-round format</p>
@@ -333,10 +370,6 @@ export default function QuizmasterPage() {
                 )}
               </div>
 
-              <ThemeSwitcher actorRole="quizmaster" />
-              {live && <RoundControls data={live.data} run={live.run} />}
-              {live && <div className="rounded-[28px] bg-white p-6 shadow-card"><Builder run={live.run} /></div>}
-              {live && <ParticipantScores run={live.run} />}
             </section>
 
             <aside className="space-y-6">
@@ -364,8 +397,17 @@ export default function QuizmasterPage() {
                 <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">Motion stage</p>
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   <button onClick={() => void run("STAGE_ANIMATION", { animation: "intro" }, "quizmaster")} className="min-h-[52px] rounded-2xl bg-[#F1F5F9] px-3 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1]">Intro spotlight</button>
-                  <button onClick={() => void run("STAGE_ANIMATION", { animation: "winner_reveal" }, "quizmaster")} className="min-h-[52px] rounded-2xl bg-[#F1F5F9] px-3 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1]">Top 3 podium</button>
-                  <button onClick={() => void run("SET_PHASE", { phase: "podium" }, "quizmaster")} className="min-h-[52px] rounded-2xl bg-[#F1F5F9] px-3 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1]">Show leaderboard</button>
+                  <button onClick={() => void run("STAGE_ANIMATION", { animation: "winner_reveal" }, "quizmaster")} className="min-h-[52px] rounded-2xl bg-[#F1F5F9] px-3 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1]">Final winners podium</button>
+                  <button
+                    onClick={() => void run("STAGE_LEADERBOARD_TOGGLED", { visible: !stageLeaderboardVisible }, "quizmaster")}
+                    aria-pressed={stageLeaderboardVisible}
+                    className={cn(
+                      "min-h-[52px] rounded-2xl px-3 text-sm font-bold ring-1 transition",
+                      stageLeaderboardVisible ? "bg-[#0A08AB] text-white ring-[#0A08AB]" : "bg-[#F1F5F9] text-[#0D0F0E] ring-[#CBD5E1]",
+                    )}
+                  >
+                    {stageLeaderboardVisible ? "Hide stage leaderboard" : "Show stage leaderboard"}
+                  </button>
                   <button disabled={!!live} onClick={() => void run("STAGE_ANIMATION", { animation: "confetti" }, "quizmaster")} className="min-h-[52px] rounded-2xl bg-[#F1F5F9] px-3 text-sm font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1]">Confetti</button>
                 </div>
               </div>
@@ -395,11 +437,56 @@ export default function QuizmasterPage() {
                 )}
               </div>
             </div>
-            <IntroFieldControls compact />
-            {live && <StageDisplay data={live.data} run={live.run} />}
-            {live && <JoinLinks data={live.data} run={live.run} />}
             </aside>
           </div>
+          ) : (
+          <div className="mt-8 grid gap-6 xl:grid-cols-[1.18fr_.82fr]">
+            <section className="space-y-6">
+              <div data-tour="qm-import">
+                <QuestionFileUploader />
+              </div>
+              <RoundSettings />
+              <ThemeSwitcher actorRole="quizmaster" />
+              {live && <RoundControls data={live.data} run={live.run} />}
+              {live && <div className="rounded-[28px] bg-white p-6 shadow-card"><Builder run={live.run} /></div>}
+              {live && <ParticipantScores run={live.run} />}
+            </section>
+
+            <aside className="space-y-6" data-tour="qm-settings">
+              <div className="rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#E2E8F0]">
+                <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#0A08AB]">QR &amp; stage links</p>
+                <h2 className="mt-1.5 font-display text-xl font-extrabold text-[#0D0F0E]">Join &amp; projector tools</h2>
+                <p className="mt-1 text-sm text-slate-500">Share the audience QR code or open the stage view on the projector.</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <ShowQrButton competitionId={eventId} competitionName={eventName} />
+                  <a href={"/stage/" + eventId + (live ? "?operator=quizmaster" : "")} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-[44px] items-center rounded-2xl bg-[#0D0F0E] px-4 py-2 text-sm font-bold text-white ring-1 ring-[#0D0F0E] hover:bg-black">
+                    Open Stage Projector
+                  </a>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F4F6F9] px-4 py-3 ring-1 ring-[#E2E8F0]">
+                  <div>
+                    <p className="text-sm font-bold text-[#0D0F0E]">Live leaderboard on stage</p>
+                    <p className="text-xs text-slate-500">Flash horizontal standings during active rounds.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void run("STAGE_LEADERBOARD_TOGGLED", { visible: !stageLeaderboardVisible }, "quizmaster")}
+                    aria-pressed={stageLeaderboardVisible}
+                    className={cn(
+                      "min-h-[40px] rounded-xl px-3 text-xs font-extrabold ring-1 transition",
+                      stageLeaderboardVisible ? "bg-[#0D0F0E] text-white ring-[#0D0F0E]" : "bg-[#0A08AB] text-white ring-[#0A08AB]",
+                    )}
+                  >
+                    {stageLeaderboardVisible ? "Switch to Question View" : "Show Leaderboard"}
+                  </button>
+                </div>
+              </div>
+              <IntroFieldControls compact />
+              {live && <StageDisplay data={live.data} run={live.run} />}
+              {live && <JoinLinks data={live.data} run={live.run} />}
+            </aside>
+          </div>
+          )}
         </div>
       </main>
     </KillSwitchGuard>

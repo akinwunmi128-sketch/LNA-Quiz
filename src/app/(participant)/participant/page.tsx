@@ -7,6 +7,7 @@ import { DigitalClock } from "@/components/clock/DigitalClock";
 import { ThemeBadge } from "@/components/system/ThemeBadge";
 import { KillSwitchGuard } from "@/components/system/KillSwitchGuard";
 import { MalpracticeDrawer } from "@/components/participant/MalpracticeDrawer";
+import { LiveLeaderboardStrip } from "@/components/leaderboard/LiveLeaderboardStrip";
 import { SiteTour } from "@/components/tour/SiteTour";
 import { useGameStore } from "@/stores/useGameStore";
 import { useCountdown } from "@/hooks/useCountdown";
@@ -232,6 +233,11 @@ export default function ParticipantPage() {
                     {s.title}
                   </button>
                 ))}
+              </div>
+
+              {/* Horizontal live leaderboard strip */}
+              <div className="mt-3 md:mt-5">
+                <LiveLeaderboardStrip title="Live leaderboard" max={8} />
               </div>
 
               {/* Main content */}

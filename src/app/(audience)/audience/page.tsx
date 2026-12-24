@@ -8,6 +8,7 @@ import { ThemeBadge } from "@/components/system/ThemeBadge";
 import { KillSwitchGuard } from "@/components/system/KillSwitchGuard";
 import { MalpracticeDrawer } from "@/components/participant/MalpracticeDrawer";
 import { LeaderboardTable } from "@/components/leaderboard/LeaderboardTable";
+import { LiveLeaderboardStrip } from "@/components/leaderboard/LiveLeaderboardStrip";
 import { SiteTour } from "@/components/tour/SiteTour";
 import { useGameStore } from "@/stores/useGameStore";
 import { useCountdown } from "@/hooks/useCountdown";
@@ -118,6 +119,10 @@ export default function AudiencePage() {
               <button onClick={() => setTab("play")} className={cn("rounded-full px-4 py-2 text-sm font-semibold", tab === "play" ? "bg-[#0A08AB] text-white" : "bg-[#F4F6F9] text-slate-600 ring-1 ring-[#E2E8F0]")}>Play</button>
               <button onClick={() => setTab("leaderboard")} className={cn("rounded-full px-4 py-2 text-sm font-semibold", tab === "leaderboard" ? "bg-[#0A08AB] text-white" : "bg-[#F4F6F9] text-slate-600 ring-1 ring-[#E2E8F0]")}>Leaderboard</button>
               <Link href="/guide" className="ml-auto inline-flex items-center text-sm font-semibold text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-[#0A08AB]">User Guide</Link>
+            </div>
+
+            <div className="mt-4">
+              <LiveLeaderboardStrip title="Live leaderboard" />
             </div>
 
             {tab === "play" ? (

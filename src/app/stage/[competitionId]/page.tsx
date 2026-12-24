@@ -11,6 +11,7 @@ import { ConnectionBadge } from "@/components/system/ConnectionBadge";
 import { ThemeBadge } from "@/components/system/ThemeBadge";
 import { ParticipantIntroSpotlight } from "@/components/stage/ParticipantIntroSpotlight";
 import { PodiumReveal } from "@/components/stage/PodiumReveal";
+import { LiveLeaderboardStrip } from "@/components/leaderboard/LiveLeaderboardStrip";
 import { useGameStore } from "@/stores/useGameStore";
 
 export default function StagePage() {
@@ -25,6 +26,7 @@ function StageInner({ competitionId }: { competitionId: string }) {
   const activeQuestion = useGameStore((s) => s.activeQuestion);
   const activeSession = useGameStore((s) => s.activeSession);
   const showQr = useGameStore((s) => s.showQrOnStage);
+  const stageLeaderboardVisible = useGameStore((s) => s.stageLeaderboardVisible);
   const audienceUrl = useGameStore((s) => s.audienceUrl) || `/audience?comp=${encodeURIComponent(competitionId)}`;
   const audienceCount = useGameStore((s) => s.demoAudienceCount);
   const lastAnimation = useGameStore((s) => s.lastAnimation);
@@ -38,17 +40,24 @@ function StageInner({ competitionId }: { competitionId: string }) {
   const latestAdjustment = scoreAdjustments[0];
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
-    if (!rapidFire.running) return;
     const id = window.setInterval(() => setNowMs(Date.now()), 500);
     return () => window.clearInterval(id);
-  }, [rapidFire.running]);
+  }, []);
   const rapidSeconds = rapidFire.endsAt ? Math.max(0, Math.ceil((new Date(rapidFire.endsAt).getTime() - nowMs) / 1000)) : 0;
   const animationName = lastAnimation?.name;
-  const spotlight = animationName === "spotlight_pulse" || animationName === "stage_transition";
-  const confetti = animationName === "confetti";
-  const podium = gameState?.phase === "podium" || animationName === "winner_reveal";
-  const intro = !podium && (gameState?.phase === "intro" || animationName === "intro" || animationName === "participant_intro");
-  const scene = showQr ? "qr" : podium ? "podium" : intro ? "intro" : gameState?.isAnswerReveal ? "answer" : "question";
+  const animationFresh = !!lastAnimation && nowMs - lastAnimation.at < 3500;
+  const spotlight = animationFresh && (animationName === "spotlight_pulse" || animationName === "stage_transition");
+  const confetti = animationFresh && animationName === "confetti";
+  // The 3-place podium is reserved for the final winners reveal only.
+  const finalPodium = gameState?.phase === "podium";
+  const intro = !finalPodium && !stageLeaderboardVisible && (
+    gameState?.phase === "intro" || (animationFresh && (animationName === "intro" || animationName === "participant_intro"))
+  );
+  const scene = showQr ? "qr"
+    : finalPodium ? "podium"
+    : stageLeaderboardVisible ? "leaderboard"
+    : intro ? "intro"
+    : gameState?.isAnswerReveal ? "answer" : "question";
 
   return (
     <KillSwitchGuard site="stage">
@@ -136,6 +145,24 @@ function StageInner({ competitionId }: { competitionId: string }) {
               </motion.div>
             )}
 
+            {scene === "leaderboard" && (
+              <motion.div
+                key="live-leaderboard"
+                className="w-full max-w-7xl"
+                initial={{ opacity: 0, y: 20, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -12, scale: 0.99 }}
+                transition={{ type: "spring", stiffness: 220, damping: 26 }}
+              >
+                <div className="mb-8 text-center">
+                  <p className="text-xs font-extrabold uppercase tracking-[0.28em] text-[#BFDBFE]">Live standings</p>
+                  <h2 className="mt-3 font-display text-4xl font-extrabold text-white md:text-6xl">Leaderboard</h2>
+                  <p className="mt-2 text-sm font-semibold text-white/70 md:text-base">Scores update in real time as questions are answered</p>
+                </div>
+                <LiveLeaderboardStrip variant="stage" title="Live standings" max={20} />
+              </motion.div>
+            )}
+
             {scene === "intro" && (
               <motion.div
                 key="intro"
@@ -197,6 +224,12 @@ function StageInner({ competitionId }: { competitionId: string }) {
           </AnimatePresence>
         </div>
 
+        {(scene === "question" || scene === "answer" || scene === "intro") && (
+          <div className="relative mb-4">
+            <LiveLeaderboardStrip variant="stage" title="Live leaderboard" max={10} />
+          </div>
+        )}
+
         <AnimatePresence>
           {(latestAdjustment || rapidFire.running) && (
             <motion.div
@@ -245,7 +278,9 @@ function StageInner({ competitionId }: { competitionId: string }) {
         </AnimatePresence>
 
         <footer className="relative flex items-center justify-between text-sm font-semibold text-white/70">
-          <span className="rounded-full bg-white/10 px-4 py-2 ring-1 ring-white/15">{gameState?.isAnswerReveal ? "Answer revealed" : activeQuestion ? "Question live" : "Ready"}</span>
+          <span className="rounded-full bg-white/10 px-4 py-2 ring-1 ring-white/15">
+            {finalPodium ? "Final winners" : stageLeaderboardVisible ? "Live leaderboard on stage" : gameState?.isAnswerReveal ? "Answer revealed" : activeQuestion ? "Question live" : "Ready"}
+          </span>
           <span className="rounded-full bg-white/10 px-4 py-2 ring-1 ring-white/15">AFC LNA Conference</span>
         </footer>
       </main>

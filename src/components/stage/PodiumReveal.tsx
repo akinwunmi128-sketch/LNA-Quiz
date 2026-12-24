@@ -53,7 +53,7 @@ export function PodiumReveal() {
       .slice(0, 3);
   }, [leaderboard, participants]);
 
-  const order = [1, 0, 2]; // 2nd Â· 1st Â· 3rd
+  const order = [1, 0, 2]; // 2nd · 1st · 3rd
   const heights = ['h-40 md:h-56', 'h-56 md:h-80', 'h-32 md:h-44'];
 
   return (
@@ -89,8 +89,8 @@ export function PodiumReveal() {
                   {place === 1 ? '🥇' : place === 2 ? '🥈' : '🥉'}
                 </p>
                 <p className="mt-1 truncate text-sm font-bold text-white md:text-lg">{entry.displayName}</p>
-                <p className="hidden truncate text-xs text-slate-500 md:block">{entry.branchChurch}</p>
-                <p className="mt-1 text-xs font-semibold text-slate-600">{entry.totalScore} pts</p>
+                <p className="hidden truncate text-xs text-white/70 md:block">{entry.branchChurch}</p>
+                <p className="mt-1 text-xs font-semibold text-white/85">{entry.totalScore} pts</p>
               </div>
               <div className={cn(
                 'flex w-full items-start justify-center rounded-t-2xl bg-white/20 pt-5 ring-1 ring-white/25',
@@ -98,7 +98,7 @@ export function PodiumReveal() {
                 place === 1 && 'shadow-lime ring-[#3B82F6]',
               )}>
                 <motion.span
-                  className="font-display text-5xl font-extrabold text-slate-500 md:text-7xl"
+                  className="font-display text-5xl font-extrabold text-white/85 md:text-7xl"
                   animate={place === 1 ? { scale: [1, 1.08, 1] } : {}}
                   transition={{ duration: 1.6, repeat: Infinity }}
                 >

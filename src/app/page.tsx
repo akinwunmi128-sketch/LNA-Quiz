@@ -21,7 +21,7 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Link
-                href="/audience?comp=afc-lna-conference-day-1"
+                href="/audience"
                 data-tour="home-join-audience"
                 className="inline-flex min-h-[56px] items-center justify-center rounded-full bg-[#0A08AB] px-8 py-4 text-sm font-semibold text-white shadow-[0_18px_40px_rgba(10,8,171,0.22)] transition hover:-translate-y-0.5 hover:bg-[#09079A]"
               >

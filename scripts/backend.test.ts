@@ -464,3 +464,28 @@ it("preserves fractions and allows alternate text answers in inline questions",(
   expect(rows[0].correctAnswer).toBe("1/2");
   expect(rows[1].acceptedAliases).toContain("relatives");
 });
+
+it("resolves a stable six-digit code to the same event as its QR ID", async () => {
+  const { t, competition_id, live, host } = await setup();
+  const code = (await live()).competition.joinCode!;
+  expect(code).toMatch(/^[1-9][0-9]{5}$/);
+  for (const value of [code, competition_id]) {
+    expect(await t.query(internal.accounts.resolveEvent, { value })).toBe(competition_id);
+  }
+  for (const value of ["000000", "12345", "abcdef"]) {
+    expect(await t.query(internal.accounts.resolveEvent, { value })).toBeNull();
+  }
+  await host.mutation(api.events.heartbeat);
+  expect((await live()).competition.joinCode).toBe(code);
+});
+
+it("assigns existing events a code on staff visit without changing their ID", async () => {
+  const { t, competition_id, host, client, live } = await setup();
+  await t.run(ctx => ctx.db.patch(competition_id, { joinCode: undefined }));
+  await client.mutation(api.events.heartbeat);
+  expect((await live()).competition.joinCode).toBeUndefined();
+  await host.mutation(api.events.heartbeat);
+  const event = (await live()).competition;
+  expect(event.joinCode).toMatch(/^\d{6}$/);
+  expect(event._id).toBe(competition_id);
+});

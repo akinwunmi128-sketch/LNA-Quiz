@@ -123,7 +123,7 @@ function PortalSession({
       const detail = e instanceof Error ? e.message : "";
       setNotice(
         !isAuthenticated
-          ? "Sign-in failed. Check your event ID, name and credentials."
+          ? "Sign-in failed. Check your six-digit code or event ID, name and credentials."
           : detail.match(/(?:Error: )([^\n]+)/)?.[1]?.slice(0, 120) ||
               "Action failed. Check the current round and try again.",
       );
@@ -233,7 +233,7 @@ function Session({
   const host = data.role === "admin" || data.role === "quizmaster",
     stage = role === "stage";
   if (
-    (comp && data.competition._id !== comp) ||
+    (comp && data.competition._id !== comp && data.competition.joinCode !== comp) ||
     (stage ? !host : role !== data.role)
   )
     return (

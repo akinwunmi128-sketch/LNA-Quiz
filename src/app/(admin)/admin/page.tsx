@@ -80,7 +80,7 @@ export default function AdminPage() {
 
   const sessionConfig = activeSession ? sessionConfigs[activeSession.id] : undefined;
   const rounds = sessionConfig?.rounds ?? [];
-  const sessionCode = live?eventId:sessionConfig?.code ?? "------";
+  const sessionCode = live?(live.data.competition.joinCode ?? eventId):sessionConfig?.code ?? "------";
   const scoreParticipantId = scoreTarget || participants[0]?.id || "";
 
   const enabled = (key: keyof SystemControls) => controls?.[key] !== false;

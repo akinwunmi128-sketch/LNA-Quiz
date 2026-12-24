@@ -33,7 +33,7 @@ function StageInner({ competitionId }: { competitionId: string }) {
   const scoreAdjustments = useGameStore((s) => s.scoreAdjustments);
 
   const sessionConfig = activeSession ? sessionConfigs[activeSession.id] : undefined;
-  const sessionCode = live?.data.competition._id ?? sessionConfig?.code ?? '------';
+  const sessionCode = live?.data.competition.joinCode ?? live?.data.competition._id ?? sessionConfig?.code ?? '------';
   const activeRound = sessionConfig?.rounds.find((r) => r.id === sessionConfig.activeRoundId);
   const latestAdjustment = scoreAdjustments[0];
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -114,7 +114,7 @@ function StageInner({ competitionId }: { competitionId: string }) {
                 <div className="mx-auto mt-8 inline-block rounded-[32px] bg-white p-6 shadow-[0_20px_60px_rgba(0,0,0,0.35)] ring-4 ring-[#3B82F6]">
                   <QRCodeSVG value={audienceUrl} size={340} level="M" includeMargin />
                 </div>
-                <p className="mt-6 font-mono text-xl text-[#93C5FD]">{audienceUrl}</p>
+                <p className="mt-6 font-mono text-xl text-[#93C5FD]">{live?.data.competition.joinCode ? audienceUrl.split("?")[0] : audienceUrl}</p>
                 <p className="mt-3 inline-flex items-center gap-3 rounded-full bg-[#0A08AB] px-5 py-2 ring-1 ring-[#3B82F6]">
                   <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/80">Session code</span>
                   <span className="break-all font-mono text-2xl font-extrabold tracking-[0.24em] text-white">{sessionCode}</span>

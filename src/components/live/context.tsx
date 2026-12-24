@@ -34,7 +34,7 @@ export function EventField({
 }) {
   return (
     <label className="block text-sm font-semibold text-slate-600">
-      Event ID
+      6-digit session code or Event ID
       <input
         className="mt-2 block w-full rounded-2xl px-4 py-3 ring-1 ring-slate-300"
         value={value}

@@ -1,3 +1,4 @@
+import { allocateJoinCode } from "./joinCode";
 import { limits } from "./limits";
 import { createAccount } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
@@ -13,6 +14,17 @@ import { ConvexError, v } from "convex/values";
 import { competition, controls, staff } from "./schema";
 import { access, check, log, norm, settings } from "./access";
 import type { Id } from "./_generated/dataModel";
+
+export const resolveEvent = internalQuery({
+  args: { value: v.string() },
+  returns: v.union(competition, v.null()),
+  handler: async (ctx, { value }) => {
+    if (!/^\d{6}$/.test(value)) return ctx.db.normalizeId("competitions", value);
+    const event = await ctx.db.query("competitions")
+      .withIndex("by_join_code", q => q.eq("joinCode", value)).unique();
+    return event?._id ?? null;
+  },
+});
 
 const login = { competition_id: competition, role: staff, name: v.string() };
 export const lookup = internalQuery({
@@ -142,6 +154,7 @@ export const initialize = internalMutation({
   },
   handler: async (ctx, a) => {
     const competition_id = await ctx.db.insert("competitions", {
+      joinCode: await allocateJoinCode(ctx),
       title: a.title,
       day: false,
     });

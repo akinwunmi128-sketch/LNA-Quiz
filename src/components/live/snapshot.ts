@@ -1,3 +1,4 @@
+import { buildAudienceUrl } from "../../lib/qr/buildAudienceUrl";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
 import type { Data } from "./LivePortal";
@@ -238,7 +239,7 @@ export function snapshot({
     },
     lastAnimation: animation ? { name: animation, at: Date.now() } : null,
     showQrOnStage: animation === "qr" && flags.qr_join_enabled,
-    audienceUrl: window.location.origin + "/audience?comp=" + competitionId,
+    audienceUrl: buildAudienceUrl(window.location.origin, competitionId),
     presenceCounts: {
       activeCompetitorCount: connectedPlayers,
       connectedAudienceCount: 0,

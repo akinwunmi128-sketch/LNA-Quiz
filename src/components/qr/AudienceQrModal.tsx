@@ -3,7 +3,7 @@ import { useEvent } from "@/components/live/context";
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { buildAudienceUrl, buildShortAudienceUrl } from '@/lib/qr/buildAudienceUrl';
+import { joinOrigin, buildAudienceUrl, buildShortAudienceUrl } from '@/lib/qr/buildAudienceUrl';
 import { useGameStore } from '@/stores/useGameStore';
 import { isDemoMode } from '@/lib/demo/localSyncAdapter';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,7 @@ export function AudienceQrModal({
   const storeAudienceCount = useGameStore((s) => s.demoAudienceCount);
   const [liveAudienceCount, setLiveAudienceCount] = useState(0);
   const [copied, setCopied] = useState(false);
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const origin = typeof window !== 'undefined' ? joinOrigin(window.location.origin) : '';
   const audienceCount = isDemoMode() ? storeAudienceCount : liveAudienceCount;
 
   useEffect(() => {

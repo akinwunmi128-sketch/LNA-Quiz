@@ -95,7 +95,7 @@ export default function GuidePage() {
               <H3>Participant / Quizmaster / Admin</H3>
               <Ul items={[
                 <>Open <strong>Sign in</strong> (or go to <strong>/login</strong>).</>,
-                <>Choose your role, enter your name, and set the Competition ID (default: <code>afc-lna-conference-day-1</code>).</>,
+                <>Choose your role, enter your name, and enter the six-digit session code on the projector or the full Event ID.</>,
                 <>Participants/quizmasters can choose a password phase (Pastor rehearsal or Quiz-day generated). In demo mode, no real password check is required.</>,
                 <>Tap <strong>Continue</strong> to open your dashboard.</>,
               ]} />

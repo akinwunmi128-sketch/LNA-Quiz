@@ -195,7 +195,7 @@ export function LoginInner({ portal }: { portal?: string }) {
           )}
           {(access || role === "participant" || role === "audience") && (
             <label className="block">
-              <span className="text-sm text-slate-300">Event ID</span>
+              <span className="text-sm text-slate-300">6-digit session code or Event ID</span>
               <input
                 value={competitionId}
                 onChange={(e) => setCompetitionId(e.target.value)}

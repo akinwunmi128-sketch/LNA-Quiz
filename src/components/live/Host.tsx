@@ -226,6 +226,7 @@ export function JoinLinks({ data, run }: Props) {
     <section className="portal staff-card rounded-[28px] bg-white p-6 shadow-card ring-1 ring-[#E2E8F0]">
       <h2 className="font-display">Join links and QR codes</h2>{" "}
       <p>
+        {c.joinCode && <strong className="block text-xl">Session code · {c.joinCode}</strong>}
         Event ID · <code>{c._id}</code>
       </p>
       <p>

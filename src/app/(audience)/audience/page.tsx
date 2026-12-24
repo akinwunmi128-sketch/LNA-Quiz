@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from "react";
+import { useAccess, useEvent, EventField } from "@/components/live/context";
 import Link from "next/link";
 import { ConnectionBadge } from "@/components/system/ConnectionBadge";
 import { DigitalClock } from "@/components/clock/DigitalClock";
@@ -21,7 +22,12 @@ export default function AudiencePage() {
   const audienceCount = useGameStore((s) => s.demoAudienceCount);
   const controls = useGameStore((s) => s.systemControls);
   const [name, setName] = useState("");
-  const [joined, setJoined] = useState(false);
+  const access = useAccess();
+  const live = useEvent();
+  const [eventId, setEventId] = useState(access?.eventId ?? "");
+  const [demoJoined, setJoined] = useState(false);
+  const joined = access ? !!live : demoJoined;
+  const [sending, setSending] = useState(false);
   const [tab, setTab] = useState<"play" | "leaderboard">("play");
   const [selected, setSelected] = useState("");
   const [typed, setTyped] = useState("");
@@ -30,22 +36,44 @@ export default function AudiencePage() {
 
   const { clock, isExpired } = useCountdown(gameState?.timerEndTimestamp, gameState?.isTimerRunning);
   const question = activeQuestion;
-  const canSubmit = joined && !!question && !!gameState?.isTimerRunning && !isExpired && !!gameState?.acceptingSubmissions && submittedFor !== question.id && (controls?.audiencePlayAlongEnabled ?? true);
+  const canSubmit = !sending && (!access || access.online) && live?.data.submitted == null && joined && !!question && !!gameState?.isTimerRunning && (!gameState.timerEndTimestamp || !isExpired) && !!gameState?.acceptingSubmissions && submittedFor !== question.id && (controls?.audiencePlayAlongEnabled ?? true);
 
   useEffect(() => {
+    if (!isDemoMode()) return;
     const s = getDemoSession();
     if (s?.role === "audience" && s.fullName) { setName(s.fullName); setJoined(true); }
   }, []);
 
   const join = async () => {
     if (!name.trim()) return;
+    if (access) return access.login(name, "", eventId);
     if (isDemoMode()) demoLogin('audience', name.trim(), gameState?.competitionId ?? DEMO_COMPETITION_ID);
     setJoined(true);
   };
 
-  const answerValue = question?.answerType === "options" ? selected : question?.answerType === "boolean" ? selected : typed;
+  useEffect(() => {
+    setSelected("");
+    setTyped("");
+    setConfirm(null);
+  }, [question?.id]);
+  const answerValue = question?.answerType === "text_input" ? typed : selected;
   const submit = async () => {
     if (!question || !answerValue.trim() || !canSubmit) return;
+    if (live) {
+      setSending(true);
+      setConfirm(null);
+      try {
+        const choice = question.answerType === "options" && question.options.find(o => o.key === selected);
+        await live.submit(choice ? choice.text : answerValue.trim());
+        setSubmittedFor(question.id);
+      } catch {
+        if (useGameStore.getState().activeQuestion?.id === question.id)
+          setConfirm("Answer not confirmed. Check the timer and connection.");
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
     await submitDemoAnswer({ questionId: question.id, answer: answerValue.trim(), responseTimeMs: 0, source: "audience_play_along" });
     setSubmittedFor(question.id); setSelected(""); setTyped(""); setConfirm("Answer received.");
     window.setTimeout(() => setConfirm(null), 2200);
@@ -74,13 +102,14 @@ export default function AudiencePage() {
         {!joined ? (
           <div className="card mt-8 space-y-4" data-tour="audience-join">
             <p className="text-sm text-slate-600">Enter a display name to join the play-along. No password needed.</p>
+            {access && <EventField value={eventId} onChange={setEventId} />}
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Display name" className="w-full rounded-2xl bg-[#F4F6F9] px-4 py-3 ring-1 ring-[#E2E8F0] outline-none focus:ring-2 focus:ring-[#0A08AB]" />
-            <button onClick={() => void join()} className="min-h-[48px] w-full rounded-full bg-[#0A08AB] px-6 py-3 text-sm font-semibold text-white hover:bg-[#2563EB]">Join</button>
+            <button disabled={!name.trim() || !!(access && (!access.online || access.busy || !eventId.trim()))} onClick={() => void join()} className="min-h-[48px] w-full rounded-full bg-[#0A08AB] px-6 py-3 text-sm font-semibold text-white hover:bg-[#2563EB]">Join</button>
           </div>
         ) : (
           <>
             <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-slate-600">
-              <span className="min-w-0 max-w-full break-words">Joined as <span className="font-semibold text-[#0D0F0E]">{name}</span></span>
+              <span className="min-w-0 max-w-full break-words">Joined as <span className="font-semibold text-[#0D0F0E]">{live?.name || name}</span></span>
               <span className="rounded-full bg-[#F4F6F9] px-3 py-1 text-xs font-semibold text-slate-500 ring-1 ring-[#E2E8F0]">{audienceCount} in audience</span>
               <span className="text-slate-400">{activeSession?.title ?? "Session"}</span>
             </div>
@@ -132,7 +161,7 @@ export default function AudiencePage() {
 
                     <div className="mt-6 flex flex-wrap items-center gap-3">
                       <button onClick={() => void submit()} disabled={!canSubmit || !answerValue.trim()} className="min-h-[48px] rounded-full bg-[#0A08AB] px-6 py-3 text-sm font-semibold text-white hover:bg-[#2563EB] disabled:opacity-40">Submit answer</button>
-                      {submittedFor === question.id && <span className="text-sm font-medium text-emerald-700">Submitted - good luck!</span>}
+                      {(submittedFor === question.id || live?.data.submitted != null) && <span className="text-sm font-medium text-emerald-700">Submitted - good luck!</span>}
                       {confirm && <span className="text-sm text-slate-500">{confirm}</span>}
                       {!gameState?.isTimerRunning && question && <span className="text-sm text-slate-500">Timer not running.</span>}
                     </div>
@@ -154,7 +183,7 @@ export default function AudiencePage() {
             )}
 
             <div className="mt-6" data-tour="audience-report">
-              <MalpracticeDrawer enabled={controls?.malpracticeReportingEnabled ?? true} label="Flag an issue" />
+              {!live && <MalpracticeDrawer enabled={controls?.malpracticeReportingEnabled ?? true} label="Flag an issue" />}
             </div>
           </>
         )}

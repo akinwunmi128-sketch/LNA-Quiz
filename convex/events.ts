@@ -1,3 +1,4 @@
+import { allocateJoinCode } from "./joinCode";
 import { v } from "convex/values";
 import { limits } from "./limits";
 import {
@@ -154,7 +155,11 @@ export const heartbeat = mutation({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const { me, id } = await access(ctx);
+    const { me, id, comp } = await access(ctx);
+    // Give existing events a stable code on the next staff visit.
+    if (!comp.joinCode && hosts.includes(me.role)) {
+      await ctx.db.patch(id, { joinCode: await allocateJoinCode(ctx) });
+    }
     const row = await ctx.db
       .query("presence")
       .withIndex("owner", (q) => q.eq("owner", me._id))

@@ -1,4 +1,5 @@
 ﻿'use client';
+import { useEvent } from "@/components/live/context";
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -23,7 +24,8 @@ export function AudienceQrModal({
   const showQrOnStage = useGameStore((s) => s.showQrOnStage);
   const activeSession = useGameStore((s) => s.activeSession);
   const sessionConfigs = useGameStore((s) => s.sessionConfigs);
-  const sessionCode = (activeSession && sessionConfigs[activeSession.id]?.code) || '------';
+  const live = useEvent();
+  const sessionCode = live ? live.data.competition.joinCode ?? competitionId : (activeSession && sessionConfigs[activeSession.id]?.code) || '------';
   const storeAudienceCount = useGameStore((s) => s.demoAudienceCount);
   const [liveAudienceCount, setLiveAudienceCount] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -91,7 +93,7 @@ export function AudienceQrModal({
               <div>
                 <p className="muted-label text-[var(--accent)]">Join the Audience Quiz</p>
                 <h2 className="mt-2 text-2xl md:text-3xl font-extrabold text-white">{competitionName || 'AFC LNA Quiz'}</h2>
-                <p className="mt-1 text-slate-300">Scan to join at <span className="font-mono text-[var(--accent)]">/audience?comp={competitionId}</span></p>
+                <p className="mt-1 text-slate-300">Scan or enter the code at <span className="font-mono text-[var(--accent)]">{origin}/audience</span></p>
                 <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#0A08AB] px-4 py-2 ring-1 ring-[#3B82F6]">
                   <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/80">Session code</span>
                   <span className="font-mono text-xl font-extrabold tracking-[0.24em] text-white">{sessionCode}</span>

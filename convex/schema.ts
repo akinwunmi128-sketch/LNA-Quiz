@@ -56,7 +56,7 @@ export const item = {
 const scoped = { competition_id: competition };
 export default defineSchema({
   ...authTables,
-  competitions: table({ title: s, day: b, theme: v.optional(s) }),
+  competitions: table({ title: s, day: b, theme: v.optional(s), joinCode: v.optional(s) }).index("by_join_code", ["joinCode"]),
   users_profile: table({
     ...scoped,
     role: v.union(staff, v.literal("audience")),

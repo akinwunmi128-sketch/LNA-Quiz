@@ -208,7 +208,7 @@ export function snapshot({
       sessions.map((s) => [
         s.id,
         {
-          code: competitionId,
+          code: data.competition.joinCode ?? competitionId,
           createdAt: updatedAt,
           activeRoundId: s.id,
           rounds: [

@@ -32,7 +32,10 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
           name.length > 100
         )
           return null;
-        const id = competition_id as Id<"competitions">;
+        const id: Id<"competitions"> | null = await ctx.runQuery(
+          internal.accounts.resolveEvent, { value: competition_id.trim() },
+        );
+        if (!id) return null;
         if (role === "audience") {
           if (
             !(await ctx.runMutation(internal.accounts.admission, {

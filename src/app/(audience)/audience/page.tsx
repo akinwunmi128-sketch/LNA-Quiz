@@ -9,6 +9,7 @@ import { KillSwitchGuard } from "@/components/system/KillSwitchGuard";
 import { MalpracticeDrawer } from "@/components/participant/MalpracticeDrawer";
 import { LeaderboardTable } from "@/components/leaderboard/LeaderboardTable";
 import { LiveLeaderboardStrip } from "@/components/leaderboard/LiveLeaderboardStrip";
+import { AnswerFeedback } from "@/components/participant/AnswerFeedback";
 import { SiteTour } from "@/components/tour/SiteTour";
 import { useGameStore } from "@/stores/useGameStore";
 import { useCountdown } from "@/hooks/useCountdown";
@@ -141,6 +142,8 @@ export default function AudiencePage() {
                   <>
                     <h2 className="mt-6 font-display text-2xl font-bold text-[#0D0F0E] md:text-3xl">{question.prompt}</h2>
 
+                    {live && <AnswerFeedback questionId={question.id} />}
+
                     {question.answerType === "options" && (
                       <div className="mt-6 grid gap-3 sm:grid-cols-2">
                         {question.options.map((o) => (
@@ -166,12 +169,12 @@ export default function AudiencePage() {
 
                     <div className="mt-6 flex flex-wrap items-center gap-3">
                       <button onClick={() => void submit()} disabled={!canSubmit || !answerValue.trim()} className="min-h-[48px] rounded-full bg-[#0A08AB] px-6 py-3 text-sm font-semibold text-white hover:bg-[#2563EB] disabled:opacity-40">Submit answer</button>
-                      {(submittedFor === question.id || live?.data.submitted != null) && <span className="text-sm font-medium text-emerald-700">Submitted - good luck!</span>}
+                      {!live && submittedFor === question.id && <span className="text-sm font-medium text-emerald-700">Submitted - good luck!</span>}
                       {confirm && <span className="text-sm text-slate-500">{confirm}</span>}
-                      {!gameState?.isTimerRunning && question && <span className="text-sm text-slate-500">Timer not running.</span>}
+                      {!live && !gameState?.isTimerRunning && question && <span className="text-sm text-slate-500">Timer not running.</span>}
                     </div>
 
-                    {gameState?.isAnswerReveal && question.correctAnswer && (
+                    {!live && gameState?.isAnswerReveal && question.correctAnswer && (
                       <div className="mt-6 rounded-2xl bg-[#F4F6F9] px-5 py-4 ring-1 ring-[#E2E8F0]">
                         <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#2563EB]">Correct answer</p>
                         <p className="mt-2 text-lg font-bold text-[#0D0F0E]">{question.correctAnswer}</p>

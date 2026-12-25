@@ -8,6 +8,7 @@ import { ThemeBadge } from "@/components/system/ThemeBadge";
 import { KillSwitchGuard } from "@/components/system/KillSwitchGuard";
 import { MalpracticeDrawer } from "@/components/participant/MalpracticeDrawer";
 import { LiveLeaderboardStrip } from "@/components/leaderboard/LiveLeaderboardStrip";
+import { AnswerFeedback } from "@/components/participant/AnswerFeedback";
 import { SiteTour } from "@/components/tour/SiteTour";
 import { useGameStore } from "@/stores/useGameStore";
 import { useCountdown } from "@/hooks/useCountdown";
@@ -292,7 +293,7 @@ export default function ParticipantPage() {
                         <span className="text-[#0A08AB]">◉</span> Question <span className="tabular-nums">{qNum} / {totalQ}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        {submitted && <span className="rounded-full bg-[#0A08AB] px-3 py-1.5 text-xs font-bold text-white ring-1 ring-[#0A08AB]">Locked in {lockMs ?? 0}ms</span>}
+                        {!live && submitted && <span className="rounded-full bg-[#0A08AB] px-3 py-1.5 text-xs font-bold text-white ring-1 ring-[#0A08AB]">Locked in {lockMs ?? 0}ms</span>}
                         <span className="rounded-full bg-[#F1F5F9] px-3 py-1.5 text-xs font-bold text-[#0D0F0E] ring-1 ring-[#CBD5E1]">{activeSession?.questionType?.replace("_", " ") ?? "live"}</span>
                       </div>
                     </div>
@@ -316,8 +317,10 @@ export default function ParticipantPage() {
                       <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-[#E2E8F0] sm:mt-3 sm:h-2.5">
                         <div className={cn("h-full rounded-full transition-all duration-300", timerDanger ? "bg-rose-500" : timerWarn ? "bg-amber-400" : "progress-orange")} style={{ width: `${timerPct}%` }} />
                       </div>
-                      <p className="mt-1.5 text-[11px] text-slate-500 sm:mt-2">{gameState?.isTimerRunning ? "Timer is live." : gameState?.isAnswerReveal ? "Timer stopped — answer revealed." : "Waiting for host to start timer."}</p>
+                      <p className="mt-1.5 text-[11px] text-slate-500 sm:mt-2">{gameState?.isTimerRunning ? "Timer is live." : gameState?.isAnswerReveal ? "Timer stopped — answer revealed." : live?.data.state.phase === "locked" ? "Answers closed." : "Waiting for host to start timer."}</p>
                     </div>
+
+                    {live && activeQuestion && <AnswerFeedback questionId={activeQuestion.id} />}
 
                     {/* Answer area */}
                     {isBuzzer ? (
@@ -396,7 +399,7 @@ export default function ParticipantPage() {
                         <div className="flex items-center justify-between rounded-2xl bg-[#F1F5F9] px-4 py-3 ring-1 ring-[#CBD5E1]"><span className="text-sm text-slate-500">Submissions</span><span className={cn("text-sm font-bold", canSubmit ? "text-emerald-600" : "text-slate-500")}>{canSubmit ? "Open" : "Locked"}</span></div>
                         <div className="flex items-center justify-between rounded-2xl bg-[#F1F5F9] px-4 py-3 ring-1 ring-[#CBD5E1]"><span className="text-sm text-slate-500">Answer reveal</span><span className="text-sm font-bold text-[#0D0F0E]">{gameState?.isAnswerReveal ? "Visible" : "Hidden"}</span></div>
                       </div>
-                      {gameState?.isAnswerReveal && activeQuestion?.correctAnswer && (
+                      {!live && gameState?.isAnswerReveal && activeQuestion?.correctAnswer && (
                         <div className="mt-4 rounded-2xl bg-[#EFF6FF] px-4 py-4 ring-1 ring-[#BFDBFE]">
                           <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#0A08AB]">Correct answer</p>
                           <p className="mt-2 text-2xl font-extrabold text-[#0D0F0E]">{activeQuestion.correctAnswer}</p>

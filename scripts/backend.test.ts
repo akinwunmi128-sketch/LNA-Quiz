@@ -489,3 +489,34 @@ it("assigns existing events a code on staff visit without changing their ID", as
   expect(event.joinCode).toMatch(/^\d{6}$/);
   expect(event._id).toBe(competition_id);
 });
+
+it("shows individual feedback only after reveal on player and audience devices", async () => {
+  const { playerResult } = await import("../src/components/participant/result");
+  const { live, host, submit, t, competition_id, identity } = await setup();
+  const viewer = await identity();
+  await t.mutation(internal.accounts.join, {
+    competition_id, name: "Viewer", ...viewer.credential,
+  });
+  const audience = () => viewer.client.query(game.live);
+  const id = (await live()).question!._id;
+  expect(playerResult(await live(), id)).toBeNull();
+  await submit();
+  await viewer.client.mutation(game.submit, { question_id: id, answer: "No" });
+  for (const read of [live, audience]) {
+    expect(playerResult(await read(), id)?.kind).toBe("waiting");
+  }
+  await host.mutation(game.control, { version: 2, command: "lock" });
+  expect(playerResult(await live(), id)?.kind).toBe("waiting");
+  await host.mutation(game.control, { version: 3, command: "reveal" });
+  expect(playerResult(await live(), id)).toMatchObject({kind: "correct", points: 2});
+  expect(playerResult(await audience(), id)).toMatchObject({kind: "wrong", points: 0, detail: "Correct answer: yes"});
+  expect(playerResult(await live(), "another-question")).toBeNull();
+  await host.mutation(game.control, { version: 4, command: "next" });
+  expect(playerResult(await live(), id)).toBeNull();
+  await host.mutation(game.control, { version: 5, command: "start" });
+  await host.mutation(game.control, { version: 6, command: "reveal" });
+  for (const read of [live, audience]) {
+    const data = await read();
+    expect(playerResult(data, data.question!._id)).toMatchObject({kind: "missed", points: 0});
+  }
+});

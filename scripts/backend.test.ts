@@ -520,3 +520,34 @@ it("shows individual feedback only after reveal on player and audience devices",
     expect(playerResult(data, data.question!._id)).toMatchObject({kind: "missed", points: 0});
   }
 });
+
+it("issues one private day roster without replacing rehearsal or staff logins", async () => {
+  const {host, client, t, competition_id, identity} = await setup();
+  vi.useRealTimers();
+  const lookup = (name: string, role: "participant" | "admin" = "participant") =>
+    t.query(internal.accounts.lookup, {competition_id, name, role});
+  const admin = await lookup("test@example.invalid","admin");
+  const rehearsal = await lookup("P");
+  const stale = await host.query(api.accounts.dayVersions);
+  await host.mutation(internal.accounts.register, {
+    role: "participant", name: "Team B", rotate: false,
+    first: (await identity()).credential, second: (await identity()).credential,
+  });
+  await expect(host.action(api.accounts.generateAllDayPasswords, {versions: stale,day:false})).rejects.toThrow();
+  const versions = await host.query(api.accounts.dayVersions);
+  const args = {versions, day:false};
+  await expect(client.query(api.accounts.dayVersions)).rejects.toThrow();
+  await expect(client.action(api.accounts.generateAllDayPasswords,args)).rejects.toThrow();
+  const batch = await host.action(api.accounts.generateAllDayPasswords,args);
+  expect(batch.map(r=>r.name)).toEqual(["P","Team B"]);
+  expect(new Set(batch.map(r=>r.password)).size).toBe(2);
+  expect(await host.query(api.accounts.dayVersions)).toEqual(batch.map(r=>r.binding));
+  await expect(host.action(api.accounts.generateAllDayPasswords,args)).rejects.toThrow();
+  expect(await lookup("P")).toEqual(rehearsal);
+  expect(await lookup("test@example.invalid","admin")).toEqual(admin);
+  await host.mutation(api.accounts.cutover);
+  for (const r of batch) {
+    const link = await t.run(ctx=>ctx.db.get(r.binding));
+    expect(await lookup(r.name)).toEqual({key:link!.key, day:true});
+  }
+}, 20000);

@@ -1,3 +1,4 @@
+import { DayCredentials } from "./DayCredentials";
 import { buildJoinUrl } from "@/lib/qr/buildAudienceUrl";
 import { useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -484,6 +485,7 @@ export function Admin({ data, run }: Props) {
         </label>
         <button>Issue credentials</button>
       </form>
+      <DayCredentials day={data.competition.day} run={run} clearOld={() => set(old => old.filter(r => !r.participant))} />
       {credentials.length > 0 && (
         <>
           <p>Private credentials · Save now and distribute individually.</p>

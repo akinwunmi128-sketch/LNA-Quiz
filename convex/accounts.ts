@@ -1,13 +1,15 @@
 import { allocateJoinCode } from "./joinCode";
 import { limits } from "./limits";
 import { createAccount } from "@convex-dev/auth/server";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import {
   action,
   internalAction,
   internalMutation,
   internalQuery,
   mutation,
+  query,
+  type QueryCtx,
   type ActionCtx,
 } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
@@ -305,5 +307,72 @@ export const admission = internalMutation({
     const key = id + ":" + norm(name);
     if (!(await limits.limit(ctx, "name", { key })).ok) return false;
     return (await limits.limit(ctx, "entry", { key: id })).ok;
+  },
+});
+
+// Binding IDs are revision tokens. No passwords or provider keys in the query.
+async function dayRoster(ctx: QueryCtx) {
+  const { id, me, comp } = await access(ctx, ["admin"]);
+  const participants = await ctx.db.query("users_profile")
+    .withIndex("login", q => q.eq("competition_id", id).eq("role", "participant"))
+    .collect();
+  const rows = await Promise.all(participants.map(async p => {
+    const link = await ctx.db.query("bindings")
+      .withIndex("owner", q => q.eq("owner", p._id).eq("day", true))
+      .unique();
+    check(link, "Participant is missing a quiz-day account");
+    return { owner: p._id, binding: link._id, name: p.full_name };
+  }));
+  return { me, day: comp.day, rows };
+}
+
+export const dayVersions = query({
+  args: {},
+  returns: v.array(v.id("bindings")),
+  handler: async ctx => (await dayRoster(ctx)).rows.map(r => r.binding),
+});
+
+const expectedRoster = { versions: v.array(v.id("bindings")), day: v.boolean() };
+function verifyRoster(rows: {binding: Id<"bindings">}[], versions: Id<"bindings">[]) {
+  check(rows.length > 0 && rows.length === versions.length &&
+    rows.every((r,i) => r.binding === versions[i]), "Participant list changed. Please review and retry.");
+}
+
+// Recheck the entire roster inside one transaction so concurrent issuance
+// cannot replace a newer password or leave a partially updated event.
+export const replaceDayBindings = internalMutation({
+  args: { ...expectedRoster, replacements: v.array(v.object(cred)) },
+  returns: v.array(v.object({ name: v.string(), binding: v.id("bindings") })),
+  handler: async (ctx, args) => {
+    const { me, day, rows } = await dayRoster(ctx);
+    verifyRoster(rows, args.versions);
+    check(day === args.day && args.replacements.length === rows.length, "Review the password phase");
+    const issued = [];
+    for (const [i, row] of rows.entries()) {
+      await ctx.db.delete(row.binding);
+      const binding = await ctx.db.insert("bindings", {
+        ...args.replacements[i], owner: row.owner, day: true,
+      });
+      issued.push({ name: row.name, binding });
+    }
+    await log(ctx, me, "rotate participant quiz-day passwords", String(rows.length));
+    return issued;
+  },
+});
+
+type DayLogin = { name: string; binding: Id<"bindings">; password: string };
+export const generateAllDayPasswords = action({
+  args: expectedRoster,
+  returns: v.array(v.object({ name: v.string(), binding: v.id("bindings"), password: v.string() })),
+  handler: async (ctx, args): Promise<DayLogin[]> => {
+    const versions: Id<"bindings">[] = await ctx.runQuery(api.accounts.dayVersions, {});
+    verifyRoster(versions.map(binding => ({ binding })), args.versions);
+    const passwords = versions.map(() => "Q" + crypto.randomUUID().replaceAll("-", "").slice(0, 16));
+    const replacements = [];
+    for (const password of passwords) replacements.push(await account(ctx, password));
+    const issued: Omit<DayLogin, "password">[] = await ctx.runMutation(
+      internal.accounts.replaceDayBindings, { ...args, replacements },
+    );
+    return issued.map((row, i) => ({ ...row, password: passwords[i] }));
   },
 });
